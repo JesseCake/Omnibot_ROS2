@@ -22,24 +22,25 @@ def generate_launch_description():
 	#debugging:
 	#print("Controller params file:", controller_params)
 
-	# Static transforms for now to define where our sensors are mounted compared to the base_link (body):
+	# Static transforms for now to define where our sensors are mounted compared to the base_link (body) - FLIPPED UPSIDE DOWN:
 	lidar_tf = Node(
 		package='tf2_ros',
 		executable='static_transform_publisher',
 		name='lidar_tf_pub',
-		arguments=['0', '0', '0.1525', '0', '0', '0', 'base_link', 'lidar_link']
+		arguments=['0', '0', '0.1525', '0', '0', '3.1416', 'base_link', 'lidar_link']
 	)
 
-	depth_tf = Node(
-		package='tf2_ros',
-		executable='static_transform_publisher',
-		name='maixsense_tf_pub',
-		arguments=[
-			'0', '0', '0.25',   # x y z   (edit to your mount)
-			'3.1416', '-1.5708', '0',      # R P Y   (edit orientation)
-			'base_link', 'tof'	# it's always "tof" in the maixsense driver
-		]
-	)
+	#depth_tf = Node(
+	#	package='tf2_ros',
+	#	executable='static_transform_publisher',
+	#	name='maixsense_tf_pub',
+	#	arguments=[
+	#		'0', '0', '0.25',   # x y z   (edit to your mount)
+	#		'3.1416', '-1.5708', '0',      # R P Y   (edit orientation)
+	#		'base_link', 'tof'	# it's always "tof" in the maixsense driver
+	#	]
+	#)
+
 	# trying to stop jiggle from alternate sources of positioning:
 	#basefoot_tf = Node(
     	#	package='tf2_ros',
@@ -49,19 +50,19 @@ def generate_launch_description():
 	#)
 
 
-	depth_node = Node(
- 		package='sipeed_tof_ms_a010',
-		executable='publisher',
-		name='maixsense_a010',
-		output='screen',
-		parameters=[{
-			# use the by-id symlink so it survives replug/reboot
-			'device': '/dev/serial/by-id/usb-SIPEED_SIPEED_Meta_Sense_Lite_202206_129813-if00-port0',
-			# optional: if the driver supports it in your build; otherwise omit
-			#'frame_id': 'maixsense_link',  # DOES NOT SUPPORT: ALWAYS=tof
-		}],
-		arguments=['--ros-args', '--log-level', 'maixsense_a010:=warn']
-	)
+	#depth_node = Node(
+ 	#	package='sipeed_tof_ms_a010',
+	#	executable='publisher',
+	#	name='maixsense_a010',
+	#	output='screen',
+	#	parameters=[{
+	#		# use the by-id symlink so it survives replug/reboot
+	#		'device': '/dev/serial/by-id/usb-SIPEED_SIPEED_Meta_Sense_Lite_202206_129813-if00-port0',
+	#		# optional: if the driver supports it in your build; otherwise omit
+	#		#'frame_id': 'maixsense_link',  # DOES NOT SUPPORT: ALWAYS=tof
+	#	}],
+	#	arguments=['--ros-args', '--log-level', 'maixsense_a010:=warn']
+	#)
 
 	#oak_tf = Node(
 	#	package='tf2_ros',
@@ -89,18 +90,19 @@ def generate_launch_description():
 	#	],
 	#	parameters=[{'approx_sync': True}]
 	#)
+	
 	# Filter node to make a low bandwidth pointcloud for viewing in rviz etc
-	voxel_filter_node = Node(
-		package='pcl_ros',
-		executable='filter_voxel_grid_node',
-		name='voxel_grid_filter',
-		output='screen',
-		remappings=[
-			('input', '/camera/points'),
-			('output', '/camera/points_downsampled')
-		],
-		parameters=[{'leaf_size': 0.05}]
-	)
+	#voxel_filter_node = Node(
+	#	package='pcl_ros',
+	#	executable='filter_voxel_grid_node',
+	#	name='voxel_grid_filter',
+	#	output='screen',
+	#	remappings=[
+	#		('input', '/camera/points'),
+	#		('output', '/camera/points_downsampled')
+	#	],
+	#	parameters=[{'leaf_size': 0.05}]
+	#)
 
 	# EKF node
 	ekf_node = Node(
@@ -124,6 +126,7 @@ def generate_launch_description():
         #    		#'scan_mode': 'Sensitivity'
         #	}.items()
 	#)
+	
 	# newer driver than above provided by SLAMTEC:
 	lidar_node = Node(
 		package='rplidar_ros',
@@ -257,14 +260,12 @@ def generate_launch_description():
 
 	return LaunchDescription([
 		lidar_tf,
-		depth_tf,
+		#depth_tf, # disable for now
 		#basefoot_tf,
-		depth_node,
-		#oak_tf,
-		#oak_optical_tf,
+		#depth_node,  # disable for now
 		ekf_node,
 		#pointcloud_converter,
-		voxel_filter_node,
+		#voxel_filter_node,
 		lidar_node,
 		#stop_when_lidar_starts,
 		#oakd_node,
