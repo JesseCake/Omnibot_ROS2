@@ -1,0 +1,133 @@
+controller_server:
+  ros__parameters:
+    controller_plugins:
+      - FollowPath
+
+    goal_checker_plugins:
+      - goal_checker
+    current_goal_checker: "goal_checker"
+
+    progress_checker_plugins:
+      - progress_checker
+    current_progress_checker: "progress_checker"
+
+    goal_checker:
+      plugin: "nav2_controller::SimpleGoalChecker"
+      #stateful: true
+      #xy_goal_tolerance: 0.25
+      #yaw_goal_tolerance: 0.25
+
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      #required_movement_radius: 0.5
+      #movement_time_allowance: 10.0
+
+    odom_topic: "/odometry/filtered"
+    use_sim_time: false
+    controller_frequency: 10.0
+
+    FollowPath:
+      plugin: "dwb_core::DWBLocalPlanner"
+      #debugging:
+      debug_trajectory_details: true         # <--- Enables extra debug output about trajectory scoring
+      publish_evaluation: true               # <--- Publishes the critic scores as a topic
+      publish_trajectories: true             # <--- Publishes the candidate trajectories
+      publish_local_plan: true
+      publish_global_plan: true
+      #debug_trajectory_details: false
+      #velocity limits:
+      trans_stopped_velocity: 0.05  # or 0.05 for smaller robots
+      min_vel_x: 0.05
+      max_vel_x: 0.2
+      max_speed_xy: 0.2
+      min_vel_theta: -2.5  #~1.5 rad/s (~86 deg/sec)
+      max_vel_theta: 2.5
+      #acceleration/deceleration:
+      acc_lim_x: 0.05   # quick turns
+      acc_lim_theta: 3.2
+      decel_lim_x: -1.5
+      decel_lim_theta: -3.2
+      #trajectory sampling:
+      vx_samples: 20            # linear velocity samples
+      vtheta_samples: 40        # angular velocity samples
+      sim_time: 3.0                   # how far to simulate trajectories forward (sec)
+      time_granularity: 0.1           # simulation timestep resolution
+      #linear_granularity: 0.05        # position steps along the trajectory
+      #angular_granularity: 0.025      # angular steps
+      #stopping tolerances:
+      #xy_goal_tolerance: 0.15   # within 15cm of goal is "good enough"
+      #yaw_goal_tolerance: 0.2  # within ~11 degrees yaw alignment of goal
+      # Behavior settings
+      transform_tolerance: 0.3        # allow small TF delays
+      #short_circuit_trajectory_evaluation: true
+      #prune_plan: true
+      #forward_prune_distance: 1.0
+      #include_last_point: true
+
+      stateful: True
+
+      critics:
+        - RotateToGoal
+        - Oscillation
+        - BaseObstacle
+        - GoalAlign
+        - PathAlign
+        - PathDist
+        - GoalDist
+
+      PathAlign:
+        scale: 10.0
+      GoalAlign:
+        scale: 10.0
+      PathDist:
+        scale: 10.0
+      GoalDist:
+        scale: 8.0
+      RotateToGoal:
+        scale: 12.0
+      BaseObstacle:
+        scale: 30.0
+
+    local_costmap:
+      ros__parameters:
+        global_frame: "odom"
+        robot_base_frame: "base_link"
+        update_frequency: 10.0
+        publish_frequency: 5.0
+        #transform_tolerance: 0.3
+        resolution: 0.05
+        #footprint: "[[0.2, 0.2], [0.2, -0.2], [-0.2, -0.2], [-0.2, 0.2]]"  # either footprint OR radius
+        robot_radius: 0.01 # 0.17
+        #width: 3
+        #height: 3
+        rolling_window: true
+
+        plugins:
+        #  - static_layer
+          - obstacle_layer
+          - inflation_layer
+
+        #static_layer:
+        #  plugin: "nav2_costmap_2d::StaticLayer"
+
+        obstacle_layer:
+          plugin: "nav2_costmap_2d::ObstacleLayer"
+          enabled: true
+          observation_sources: scan
+          scan:
+            topic: /scan
+            max_obstacle_height: 0.5
+            raytrace_min_range: 0.20
+            obstacle_min_range: 0.20
+            clearing: true
+            marking: true
+            data_type: LaserScan
+
+        inflation_layer:
+          plugin: "nav2_costmap_2d::InflationLayer"
+          map_subscribe_transient_local: True
+          enabled: true
+          inflation_radius: 0.0  #inflation buffer zone around outside in m
+          cost_scaling_factor: 1.0   # what is this? Come back to it
+
+        always_send_full_costmap: true

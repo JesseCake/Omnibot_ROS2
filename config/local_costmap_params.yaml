@@ -1,0 +1,62 @@
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      #global_frame: odom
+      world_frame: odom
+      two_d_mode: true
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 5
+      height: 5
+      resolution: 0.05
+      robot_radius: 0.17          # realistic!
+      publish_frequency: 2.0
+      update_frequency: 10.0
+      always_send_full_costmap: false
+      transform_tolerance: 0.3
+
+      plugins:
+        - obstacle_layer  # no longer needed now we have voxel 3d obstacle avoidance
+        - voxel_layer
+        - inflation_layer
+
+      obstacle_layer:
+        plugin: nav2_costmap_2d::ObstacleLayer
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan
+          data_type: LaserScan
+          min_obstacle_height: 0.0
+          max_obstacle_height: 0.5
+          clearing: true
+          marking: true
+
+      inflation_layer:
+        plugin: nav2_costmap_2d::InflationLayer
+        enabled: true
+        inflation_radius: 0.3
+        cost_scaling_factor: 3.0
+
+      voxel_layer:
+        plugin: nav2_costmap_2d::VoxelLayer
+        enabled: true
+        origin_z: 0.0  # was 0.0 but was having problems with mild tilt?
+        z_resolution: 0.025
+        z_voxels: 32
+        max_obstacle_height: 0.5
+        mark_threshold: 1
+        combination_method: 1  # 1 is for maxmium only increasing occupancy
+        footprint_clearing_enabled: true
+        observation_sources: depth_points
+
+        depth_points:
+          topic: /cloud
+          sensor_frame: tof
+          data_type: PointCloud2
+          min_obstacle_height: 0.02
+          max_obstacle_height: 0.5
+          obstacle_range: 2.5
+          raytrace_range: 3.0
+          clearing: true
+          marking: true

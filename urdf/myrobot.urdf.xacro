@@ -1,0 +1,42 @@
+<!-- file: myrobot.urdf.xacro -->
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://ros.org/wiki/xacro" name="myrobot">
+
+	<link name="base_link">
+		<visual>
+			<origin xyz="0 0 0.045" rpy="0 0 0"/> <!-- 9cm tall base, center is at 4.5cm -->
+			<geometry>
+				<cylinder radius="0.18" length="0.09"/> <!-- ~36cm diameter, 9cm height -->
+			</geometry>
+			<material name="grey">
+				<color rgba="0.6 0.6 0.6 1.0"/>
+			</material>
+		</visual>
+
+		<collision>
+			<origin xyz="0 0 0.045" rpy="0 0 0"/>
+			<geometry>
+			<cylinder radius="0.18" length="0.09"/>
+			</geometry>
+		</collision>
+	</link>
+	
+
+
+	<!-- LIDAR -->
+	<link name="lidar_link"/>
+	<joint name="lidar_joint" type="fixed">
+		<parent link="base_link"/>
+		<child link="lidar_link"/>
+		<origin xyz="0.0 0.0 0.15" rpy="0 0 0"/>
+	</joint>
+
+	<!-- OAK-D -->
+	<link name="oak_link"/>
+	<joint name="oak_joint" type="fixed">
+		<parent link="base_link"/>
+		<child link="oak_link"/>
+		<origin xyz="0.1 0.0 0.2" rpy="0 0 0"/>
+	</joint>
+
+</robot>

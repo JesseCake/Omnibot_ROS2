@@ -1,0 +1,11 @@
+lifecycle_manager:
+  ros_parameters:
+    autostart: true                # Automatically configures and activates all listed nodes
+    node_names:
+      - map_server
+      - amcl
+      - planner_server
+      - controller_server
+      - behavior_server
+      - bt_navigator
+    use_sim_time: false            # Set true if you're running in simulation

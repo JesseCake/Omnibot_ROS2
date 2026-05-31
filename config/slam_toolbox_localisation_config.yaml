@@ -1,0 +1,26 @@
+slam_toolbox:
+  ros__parameters:
+    solver_plugin: "solver_plugins::CeresSolver"
+    solver_threads: 4  #max number compiled
+    ceres_solver_options:
+      linear_solver_type: "SPARSE_NORMAL_CHOLESKY" # Or ITERATIVE_SCHUR, DENSE_QR
+    mode: "localization"
+    map_file_name: "/home/jesse/ros2_ws/src/myrobot/config/apartment_map"
+    #map_start_pose: [0.0, 0.0, 0.0]  # for later on
+    map_frame: "map"
+    odom_frame: "odom"            # <-- This matches what EKF publishes
+    odom_topic: "/odometry/filtered"
+    base_frame: "base_link"
+    scan_frame: "base_link"
+    scan_topic: "/scan"
+    use_scan_matching: true
+
+    resolution: 0.05               # Map resolution (meters per pixel)
+    max_laser_range: 5.0          # Match to your RPLIDAR A1's range 12m is full range, but reliability drops off afer 5/6m
+
+    update_min_d: 0.02             # Minimum movement before update (distance)
+    update_min_a: 0.02             # Minimum rotation before update (radians)
+    transform_publish_period: 0.05 # How often to publish tf transforms
+    use_pose_extrapolator: true
+    transform_timeout: 1.5
+    tf_buffer_duration: 10.0       # seconds

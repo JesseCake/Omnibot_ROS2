@@ -1,0 +1,24 @@
+behavior_server:
+  ros__parameters:
+    costmap_topic: "/local_costmap/costmap_raw"
+    footprint_topic: "/local_costmap/footprint"
+    use_sim_time: false
+    recovery_plugins: ["spin", "wait"]
+    spin:
+      plugin: "nav2_behaviors::Spin"
+      simulate_ahead_time: 2.0
+      time_allowance: 10.0      # max spin duration
+      max_rotational_vel: 2.5   # matches controller
+      min_rotational_vel: 0.5
+      angular_dist_threshold: 0.25  # rad left to spin when we accept success
+
+    backup:
+      plugin: "nav2_behaviors::BackUp"
+      simulate_ahead_time: 2.0
+      time_allowance: 8.0
+      backup_vel: -0.15
+      backup_dist: 0.25
+
+    wait:
+      plugin: "nav2_behaviors::Wait"
+      wait_duration: 5.0

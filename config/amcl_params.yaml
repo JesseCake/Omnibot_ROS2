@@ -1,0 +1,31 @@
+amcl:
+  ros__parameters:
+    use_sim_time: false
+    scan_topic: "/scan"
+    odom_topic: "/odometry/filtered"
+    odom_frame_id: "odom"
+    base_frame_id: "base_link"
+    global_frame_id: "map"
+    mape_frame: "map"
+    update_min_d: 0.05
+    update_min_a: 0.05
+    min_particles: 500
+    max_particles: 2000
+    alpha1: 0.01
+    alpha2: 0.01
+    alpha3: 0.05
+    alpha4: 0.05
+    alpha5: 0.01
+    laser_max_range: 5.0  # match your RPLIDAR range if limiting
+    laser_min_range: 0.05
+    pf_err: 0.05
+    pf_z: 0.99
+    resample_interval: 1
+    transform_tolerance: 0.2
+    # let's set an initial pose for now
+    set_initial_pose: true
+    initial_pose:
+      x: -0.663
+      y: -0.409
+      z: 0.0
+      yaw: -0.564
