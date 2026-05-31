@@ -7,7 +7,7 @@ from ament_index_python.packages import get_package_share_directory
 import os
 
 def generate_launch_description():
-	bringup_dir = get_package_share_directory('Tommy')
+	bringup_dir = get_package_share_directory('tommy')
 	ekf_params = bringup_dir + '/config/ekf_odom.yaml'
 	map_params = bringup_dir + '/config/map_server_params.yaml'
 	amcl_params = bringup_dir + '/config/amcl_params.yaml'
@@ -21,6 +21,13 @@ def generate_launch_description():
 
 	#debugging:
 	#print("Controller params file:", controller_params)
+
+	# Micro-ROS for linking to motor control etc:
+	micro_ros_agent = ExecuteProcess(
+		cmd=['ros2', 'run', 'micro_ros_agent', 'micro_ros_agent', 
+			'serial', '--dev', '/dev/serial/by-id/usb-Raspberry_Pi_Pico_E660D0511384AF30-if00', '-b', '115200'],
+		output='screen'
+	)
 
 	# Static transforms for now to define where our sensors are mounted compared to the base_link (body) - FLIPPED UPSIDE DOWN:
 	lidar_tf = Node(
@@ -259,6 +266,7 @@ def generate_launch_description():
 
 
 	return LaunchDescription([
+		micro_ros_agent,
 		lidar_tf,
 		#depth_tf, # disable for now
 		#basefoot_tf,

@@ -13,20 +13,20 @@ ekf_filter_node:
     odom0_differential: false
     odom0_relative: false
 
-    imu0: /imu
+    #imu0: /imu
     # fuse yaw orientation and yaw rate only in 2D
-    imu0_config: [false, false, false, # pos
-                  false, false, true,  # orientation: yaw only
-                  false, false, false,  # lin vel
-                  false, false, true,  # ang vel: yaw rate
-                  false, false, false]  #lin accel
-    imu0_differential: false
-    imu0_remove_gravitational_acceleration: true
+    #imu0_config: [false, false, false, # pos
+    #              false, false, true,  # orientation: yaw only
+    #              false, false, false,  # lin vel
+    #              false, false, true,  # ang vel: yaw rate
+    #              false, false, false]  #lin accel
+    #imu0_differential: false
+    #imu0_remove_gravitational_acceleration: true
     # to correct for zero covariances (too much confidence):
-    imu0_queue_size: 10
+    #imu0_queue_size: 10
     use_control: false
 
-    publish_tf: false
+    publish_tf: true
     world_frame: odom
     map_frame: map
     odom_frame: odom

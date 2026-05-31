@@ -5,7 +5,7 @@ slam_toolbox:
     ceres_solver_options:
       linear_solver_type: "SPARSE_NORMAL_CHOLESKY" # Or ITERATIVE_SCHUR, DENSE_QR
     mode: "localization"
-    map_file_name: "/home/jesse/ros2_ws/src/myrobot/config/apartment_map"
+    map_file_name: "/home/jesse/ros2_ws/src/Tommy/config/apartment_map"
     #map_start_pose: [0.0, 0.0, 0.0]  # for later on
     map_frame: "map"
     odom_frame: "odom"            # <-- This matches what EKF publishes

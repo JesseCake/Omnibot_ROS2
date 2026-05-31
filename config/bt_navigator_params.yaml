@@ -1,5 +1,5 @@
 bt_navigator:
   ros__parameters:
     odom_topic: "/odometry/filtered"
-    default_nav_to_pose_bt_xml: "/home/jesse/ros2_ws/src/myrobot/config/navigate_spin_only.xml"
+    default_nav_to_pose_bt_xml: "/home/jesse/ros2_ws/src/Tommy/config/navigate_spin_only.xml"
     use_sim_time: false

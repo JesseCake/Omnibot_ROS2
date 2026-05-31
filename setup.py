@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 import os
 from glob import glob
 
-package_name = 'Tommy'
+package_name = 'tommy'
 
 setup(
     name=package_name,

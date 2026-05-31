@@ -17,7 +17,7 @@ local_costmap:
 
       plugins:
         - obstacle_layer  # no longer needed now we have voxel 3d obstacle avoidance
-        - voxel_layer
+        #- voxel_layer
         - inflation_layer
 
       obstacle_layer:
@@ -38,17 +38,17 @@ local_costmap:
         inflation_radius: 0.3
         cost_scaling_factor: 3.0
 
-      voxel_layer:
-        plugin: nav2_costmap_2d::VoxelLayer
-        enabled: true
-        origin_z: 0.0  # was 0.0 but was having problems with mild tilt?
-        z_resolution: 0.025
-        z_voxels: 32
-        max_obstacle_height: 0.5
-        mark_threshold: 1
-        combination_method: 1  # 1 is for maxmium only increasing occupancy
-        footprint_clearing_enabled: true
-        observation_sources: depth_points
+      #voxel_layer:
+      #  plugin: nav2_costmap_2d::VoxelLayer
+      #  enabled: true
+      #  origin_z: 0.0  # was 0.0 but was having problems with mild tilt?
+      #  z_resolution: 0.025
+      #  z_voxels: 32
+      #  max_obstacle_height: 0.5
+      #  mark_threshold: 1
+      #  combination_method: 1  # 1 is for maxmium only increasing occupancy
+      #  footprint_clearing_enabled: true
+      #  observation_sources: depth_points
 
         depth_points:
           topic: /cloud
