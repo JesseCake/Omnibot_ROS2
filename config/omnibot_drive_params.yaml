@@ -1,0 +1,7 @@
+kp: 5.0
+ki: 1.5
+kd: 0.0
+pwm_max: 200.0
+pwm_min: 30.0
+pwm_slew: 30.0
+speed_alpha: 0.7

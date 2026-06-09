@@ -268,10 +268,28 @@ def generate_launch_description():
 		actions=[lifecycle_manager_node]
 	)
 
+	load_pico_params = TimerAction(
+		period=5.0,  # wait for Pico to connect
+		actions=[ExecuteProcess(
+			cmd=[
+				'bash', '-c',
+				'ros2 param set /omnibot_drive kp 5.0 && '
+				'ros2 param set /omnibot_drive ki 1.5 && '
+				'ros2 param set /omnibot_drive kd 0.0 && '
+				'ros2 param set /omnibot_drive pwm_max 200.0 && '
+				'ros2 param set /omnibot_drive pwm_min 30.0 && '
+				'ros2 param set /omnibot_drive pwm_slew 30.0 && '
+				'ros2 param set /omnibot_drive speed_alpha 0.7'
+			],
+			output='screen'
+		)]
+	)
+
 
 
 	return LaunchDescription([
 		micro_ros_agent,
+		load_pico_params,  # hopefully above starts in time for this to work
 		lidar_tf,
 		#depth_tf, # disable for now
 		#basefoot_tf,
