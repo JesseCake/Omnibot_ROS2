@@ -34,7 +34,12 @@ def generate_launch_description():
 		package='tf2_ros',
 		executable='static_transform_publisher',
 		name='lidar_tf_pub',
-		arguments=['0', '0', '0.1525', '0', '0', '3.1416', 'base_link', 'lidar_link']
+		arguments=[
+			'--x', '0', '--y', '0', '--z', '0.1525',
+			'--roll', '0', '--pitch', '0', '--yaw', '3.1416',
+			'--frame-id', 'base_link',
+			'--child-frame-id', 'lidar_link'
+		]
 	)
 
 	#depth_tf = Node(

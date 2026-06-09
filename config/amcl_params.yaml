@@ -21,7 +21,7 @@ amcl:
     pf_err: 0.05
     pf_z: 0.99
     resample_interval: 1
-    transform_tolerance: 0.2
+    transform_tolerance: 1.0
     # let's set an initial pose for now
     set_initial_pose: true
     initial_pose:
