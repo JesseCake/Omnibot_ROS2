@@ -2,4 +2,5 @@ bt_navigator:
   ros__parameters:
     odom_topic: "/odometry/filtered"
     default_nav_to_pose_bt_xml: "/home/jesse/ros2_ws/src/Tommy/config/navigate_spin_only.xml"
+    wait_for_service_timeout: 20000   # ms; lidar_gate.py must be up first
     use_sim_time: false

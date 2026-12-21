@@ -5,6 +5,9 @@
 -->
 <root BTCPP_format="4" main_tree_to_execute="MainTree">
   <BehaviorTree ID="MainTree">
+    <Sequence name="WakeLidarThenNavigate">
+    <!-- Not relocalizing: this node type just calls an Empty service. tools/lidar_gate.py answers once the lidar is ready. -->
+    <ReinitializeGlobalLocalization name="WakeLidar" service_name="lidar/wake" server_timeout="15000"/>
     <RecoveryNode number_of_retries="6" name="NavigateRecovery">
       <PipelineSequence name="NavigateWithReplanning">
         <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
@@ -44,5 +47,6 @@
         </RoundRobin>
       </ReactiveFallback>
     </RecoveryNode>
+    </Sequence>
   </BehaviorTree>
 </root>

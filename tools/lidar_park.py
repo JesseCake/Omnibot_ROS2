@@ -29,13 +29,14 @@ def park(fd):
 
 def hold():
     dev = os.path.realpath(PORT)
+    while in_use(dev):  # opening the port stops the motor, so never do it mid-drive
+        time.sleep(1)
     fd = os.open(dev, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
-        if not in_use(dev):
-            tty.setraw(fd)
-            attr = termios.tcgetattr(fd)
-            attr[4] = attr[5] = termios.B115200
-            termios.tcsetattr(fd, termios.TCSANOW, attr)
+        tty.setraw(fd)
+        attr = termios.tcgetattr(fd)
+        attr[4] = attr[5] = termios.B115200
+        termios.tcsetattr(fd, termios.TCSANOW, attr)
         while True:
             # Checked repeatedly, in case a driver crashed with the motor on
             if not in_use(dev):

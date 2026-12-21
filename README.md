@@ -49,7 +49,8 @@ ahead, at one height, so watch it.
 
 The lidar spins whenever nothing holds it off, and closing its USB port lets go
 of it. `tools/lidar_park.py` keeps the port open and the motor off while no
-driver is using it. Normal launches still work. It runs as a user service:
+driver is using it. Normal launches still work.
+It runs as a user service:
 
     mkdir -p ~/.config/systemd/user
     cp tools/lidar-park.service ~/.config/systemd/user/
@@ -58,3 +59,14 @@ driver is using it. Normal launches still work. It runs as a user service:
     sudo loginctl enable-linger $USER      # start at boot without logging in
 
 To remove it: `systemctl --user disable --now lidar-park`.
+
+During a launch, `tools/lidar_gate.py` also stops the lidar after about 5 seconds
+without a goal or drive command (`idle_seconds`). Each new goal wakes it first and
+waits for fresh scans and a fresh position, which takes about 3-4 seconds. If the
+lidar doesn't recover, the goal fails and the robot stays put. RViz shows no new
+scans while it sleeps. To wake it by hand:
+
+    ros2 service call /lidar/wake std_srvs/srv/Empty
+
+Driving by hand wakes it too, but doesn't wait for it. Opening the lidar's serial
+port from another program stops the motor, so don't do that during a drive.

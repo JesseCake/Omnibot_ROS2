@@ -219,6 +219,10 @@ def drive(args):
         while time.time() < end:
             rclpy.spin_once(node, timeout_sec=0.01)
 
+    from std_srvs.srv import Empty
+    wake = node.create_client(Empty, "lidar/wake")
+    if wake.wait_for_service(2.0):  # the lidar sleeps when idle
+        rclpy.spin_until_future_complete(node, wake.call_async(Empty.Request()), timeout_sec=15)
     spin(4)
     if not (st["t_imu"] and st["t_odom"] and st["t_scan"]):
         raise SystemExit("Not moving: need /imu, /odom and /scan")

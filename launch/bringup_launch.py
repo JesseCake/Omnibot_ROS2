@@ -153,6 +153,11 @@ def generate_launch_description():
 			'angle_max': 0.3927,   # 22.5 deg in radians
 		}]
 	)
+	# Stops the lidar when idle, and wakes it before each goal
+	lidar_gate = ExecuteProcess(
+		cmd=['python3', os.path.expanduser('~/ros2_ws/src/Tommy/tools/lidar_gate.py')],
+		output='screen'
+	)
 	# action to stop the motor on launch:
 	stop_when_lidar_starts = RegisterEventHandler(
 		OnProcessStart(
@@ -293,6 +298,7 @@ def generate_launch_description():
 		#pointcloud_converter,
 		#voxel_filter_node,
 		lidar_node,
+		lidar_gate,
 		#stop_when_lidar_starts,
 		#oakd_node,
 		map_server,
