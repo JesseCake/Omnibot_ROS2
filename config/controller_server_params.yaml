@@ -29,14 +29,16 @@ controller_server:
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"
       #debugging:
-      debug_trajectory_details: true         # <--- Enables extra debug output about trajectory scoring
-      publish_evaluation: true               # <--- Publishes the critic scores as a topic
-      publish_trajectories: true             # <--- Publishes the candidate trajectories
+      debug_trajectory_details: false        # <--- Enables extra debug output about trajectory scoring
+      publish_evaluation: false               # <--- Publishes the critic scores as a topic
+      publish_trajectories: false             # <--- Publishes the candidate trajectories
       publish_local_plan: true
       publish_global_plan: true
       #debug_trajectory_details: false
       #velocity limits:
-      trans_stopped_velocity: 0.0  # or 0.05 for smaller robots
+      trans_stopped_velocity: 0.02  # zero would never count as stopped
+      # Must match goal_checker. If this is larger, the robot stops short and never arrives.
+      xy_goal_tolerance: 0.15
       min_vel_x: 0.0
       max_vel_x: 0.09       # flat out is about 0.11; leave some for steering
       min_speed_xy: 0.0
@@ -52,12 +54,11 @@ controller_server:
       #trajectory sampling:
       vx_samples: 10            # linear velocity samples
       vtheta_samples: 40        # angular velocity samples
-      sim_time: 1.0                   # how far to simulate trajectories forward (sec)
+      sim_time: 2.0                   # how far to simulate trajectories forward (sec); about 18 cm at full speed
       time_granularity: 0.05           # simulation timestep resolution
-      #linear_granularity: 0.05        # position steps along the trajectory
+      linear_granularity: 0.025       # position steps along the trajectory
       #angular_granularity: 0.025      # angular steps
       #stopping tolerances:
-      #xy_goal_tolerance: 0.15   # within 15cm of goal is "good enough"
       #yaw_goal_tolerance: 0.2  # within ~11 degrees yaw alignment of goal
       # Behavior settings
       transform_tolerance: 0.3        # allow small TF delays
@@ -78,12 +79,13 @@ controller_server:
         - PathDist
         - GoalDist
 
+      # Staying on the path counts for more than heading straight at the goal
       PathAlign:
-        scale: 4.0
-      GoalAlign:
         scale: 32.0
+      GoalAlign:
+        scale: 24.0
       PathDist:
-        scale: 16.0
+        scale: 32.0
       GoalDist:
         scale: 24.0
       RotateToGoal:
