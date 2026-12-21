@@ -14,7 +14,7 @@ controller_server:
     goal_checker:
       plugin: "nav2_controller::SimpleGoalChecker"
       #stateful: true
-      xy_goal_tolerance: 0.15
+      xy_goal_tolerance: 0.08
       yaw_goal_tolerance: 0.15
 
     progress_checker:
@@ -38,7 +38,7 @@ controller_server:
       #velocity limits:
       trans_stopped_velocity: 0.02  # zero would never count as stopped
       # Must match goal_checker. If this is larger, the robot stops short and never arrives.
-      xy_goal_tolerance: 0.15
+      xy_goal_tolerance: 0.08
       min_vel_x: 0.0
       max_vel_x: 0.09       # flat out is about 0.11; leave some for steering
       min_speed_xy: 0.0
