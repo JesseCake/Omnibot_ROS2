@@ -2,14 +2,15 @@ local_costmap:
   local_costmap:
     ros__parameters:
       #global_frame: odom
-      world_frame: odom
+      global_frame: odom
       two_d_mode: true
       robot_base_frame: base_link
       rolling_window: true
       width: 5
       height: 5
       resolution: 0.05
-      robot_radius: 0.17          # realistic!
+      # Body outline in metres from the middle of the driven wheels (measured)
+      footprint: "[[0.20, 0.145], [0.20, -0.145], [-0.10, -0.145], [-0.10, 0.145]]"
       publish_frequency: 2.0
       update_frequency: 10.0
       always_send_full_costmap: false
