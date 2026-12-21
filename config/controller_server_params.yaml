@@ -38,16 +38,16 @@ controller_server:
       #velocity limits:
       trans_stopped_velocity: 0.0  # or 0.05 for smaller robots
       min_vel_x: 0.0
-      max_vel_x: 0.15
+      max_vel_x: 0.09       # flat out is about 0.11; leave some for steering
       min_speed_xy: 0.0
-      max_speed_xy: 0.15
+      max_speed_xy: 0.09
       min_speed_theta: 0.25
       min_vel_theta: -0.8
       max_vel_theta: 0.8
       #acceleration/deceleration:
-      acc_lim_x: 0.5
+      acc_lim_x: 0.13       # match the Pico's accel ramp (gentle on the gears)
       acc_lim_theta: 1.5
-      decel_lim_x: -1.0
+      decel_lim_x: -0.26
       decel_lim_theta: -1.5
       #trajectory sampling:
       vx_samples: 10            # linear velocity samples

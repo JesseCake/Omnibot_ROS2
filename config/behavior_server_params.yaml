@@ -3,20 +3,24 @@ behavior_server:
     costmap_topic: "/local_costmap/costmap_raw"
     footprint_topic: "/local_costmap/footprint"
     use_sim_time: false
+    # Nav2 reads the spin limits from here, not from the spin plugin below
+    max_rotational_vel: 0.8
+    min_rotational_vel: 0.4
+    rotational_acc_lim: 1.5
     recovery_plugins: ["spin", "wait"]
     spin:
       plugin: "nav2_behaviors::Spin"
       simulate_ahead_time: 2.0
       time_allowance: 10.0      # max spin duration
-      max_rotational_vel: 2.5   # matches controller
-      min_rotational_vel: 0.5
+      max_rotational_vel: 0.8   # matches controller
+      min_rotational_vel: 0.4
       angular_dist_threshold: 0.25  # rad left to spin when we accept success
 
     backup:
       plugin: "nav2_behaviors::BackUp"
       simulate_ahead_time: 2.0
       time_allowance: 8.0
-      backup_vel: -0.15
+      backup_vel: -0.08
       backup_dist: 0.25
 
     wait:

@@ -8,29 +8,24 @@ ekf_filter_node:
     odom0_config:   [false, false, false,  # x, y, z
                      false, false, false, # roll, pitch, yaw
                      true, false, false,  # vx, vy, vz
-                     true, true, true, # vroll, vpitch, vyaw
+                     false, false, true, # vroll, vpitch, vyaw
                      false, false, false] # ax, ay, az
     odom0_differential: false
     odom0_relative: false
 
-    process_noise_covariance: [0.05, 0, 0, 0, 0, 0,
-                               0, 0.05, 0, 0, 0, 0,
-                               0, 0, 0.06, 0, 0, 0,
-                               0, 0, 0, 0.03, 0, 0,
-                               0, 0, 0, 0, 0.03, 0,
-                               0, 0, 0, 0, 0, 0.06]
+    # process_noise_covariance is left at the package defaults
 
-    #imu0: /imu
-    # fuse yaw orientation and yaw rate only in 2D
-    #imu0_config: [false, false, false, # pos
-    #              false, false, true,  # orientation: yaw only
-    #              false, false, false,  # lin vel
-    #              false, false, true,  # ang vel: yaw rate
-    #              false, false, false]  #lin accel
-    #imu0_differential: false
-    #imu0_remove_gravitational_acceleration: true
-    # to correct for zero covariances (too much confidence):
-    #imu0_queue_size: 10
+    # Gyro turn rate. Its covariance is far smaller than the wheels' (the
+    # wheels scrub in turns), so it decides the heading; the wheel turn rate
+    # only matters if the gyro stops.
+    imu0: /imu
+    imu0_config: [false, false, false, # pos
+                  false, false, false, # orientation (this sensor has none)
+                  false, false, false, # lin vel
+                  false, false, true,  # ang vel: yaw rate
+                  false, false, false] # lin accel
+    imu0_differential: false
+    imu0_queue_size: 10
     use_control: false
 
     publish_tf: true

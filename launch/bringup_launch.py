@@ -270,28 +270,21 @@ def generate_launch_description():
 		actions=[lifecycle_manager_node]
 	)
 
-	load_pico_params = TimerAction(
-		period=5.0,  # wait for Pico to connect
-		actions=[ExecuteProcess(
-			cmd=[
-				'bash', '-c',
-				'ros2 param set /omnibot_drive kp 5.0 && '
-				'ros2 param set /omnibot_drive ki 1.5 && '
-				'ros2 param set /omnibot_drive kd 0.0 && '
-				'ros2 param set /omnibot_drive pwm_max 200.0 && '
-				'ros2 param set /omnibot_drive pwm_min 30.0 && '
-				'ros2 param set /omnibot_drive pwm_slew 30.0 && '
-				'ros2 param set /omnibot_drive speed_alpha 0.7'
-			],
-			output='screen'
-		)]
+	# Motor tuning lives in the Pico's flash, so it isn't set here.
+	# See README.md in the Omnibot_ROS2_bodylink repo to change it.
+
+	# Gyro. Calibrates as it starts, so keep the robot still at launch.
+	imu_node = Node(
+		package='mpu6050driver',
+		executable='mpu6050driver',
+		name='mpu6050driver_node',
+		output='screen',
+		parameters=[os.path.join(get_package_share_directory('mpu6050driver'), 'params', 'mpu6050.yaml')]
 	)
-
-
 
 	return LaunchDescription([
 		micro_ros_agent,
-		load_pico_params,  # hopefully above starts in time for this to work
+		imu_node,
 		lidar_tf,
 		#depth_tf, # disable for now
 		#basefoot_tf,
