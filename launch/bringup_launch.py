@@ -29,14 +29,14 @@ def generate_launch_description():
 		output='screen'
 	)
 
-	# Static transforms for now to define where our sensors are mounted compared to the base_link (body) - FLIPPED UPSIDE DOWN:
+	# Static transforms for now to define where our sensors are mounted compared to the base_link (body)
 	lidar_tf = Node(
 		package='tf2_ros',
 		executable='static_transform_publisher',
 		name='lidar_tf_pub',
 		arguments=[
 			'--x', '0', '--y', '0', '--z', '0.1525',
-			'--roll', '0', '--pitch', '0', '--yaw', '3.1416',
+			'--roll', '3.1416', '--pitch', '0', '--yaw', '3.1416',
 			'--frame-id', 'base_link',
 			'--child-frame-id', 'lidar_link'
 		]
@@ -149,6 +149,8 @@ def generate_launch_description():
 			'serial_port': '/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0',
 			'serial_baudrate': 115200,
 			'frame_id': 'lidar_link',
+			'angle_min': -0.3927,  # -22.5 deg in radians - we can only see the front 45 degrees in the case!
+			'angle_max': 0.3927,   # 22.5 deg in radians
 		}]
 	)
 	# action to stop the motor on launch:

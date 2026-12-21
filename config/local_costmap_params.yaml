@@ -31,6 +31,10 @@ local_costmap:
           max_obstacle_height: 0.5
           clearing: true
           marking: true
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
 
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
