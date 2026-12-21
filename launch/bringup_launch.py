@@ -35,7 +35,7 @@ def generate_launch_description():
 		executable='static_transform_publisher',
 		name='lidar_tf_pub',
 		arguments=[
-			'--x', '0', '--y', '0', '--z', '0.1525',
+			'--x', '0.15', '--y', '0', '--z', '0.1525',  # x: measured from the middle of the driven wheels
 			'--roll', '3.1416', '--pitch', '0', '--yaw', '3.1416',
 			'--frame-id', 'base_link',
 			'--child-frame-id', 'lidar_link'
