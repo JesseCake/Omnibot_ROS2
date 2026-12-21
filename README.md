@@ -74,7 +74,7 @@ port from another program stops the motor, so don't do that during a drive.
 ## Gyro driver
 
 This needs [our fork](https://github.com/JesseCake/ros2_mpu6050_driver) of
-hiwad-aziz's `ros2_mpu6050_driver`, on the `units-and-rate` branch. The original
+hiwad-aziz's `ros2_mpu6050_driver`. The original
 reports turning speed in degrees per second, which gives wrong turning readings.
 To fetch it on a new setup (needs `vcstool`):
 
