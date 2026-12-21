@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep the RPLidar motor off while nothing is using the lidar
+
+[Service]
+ExecStart=/usr/bin/python3 %h/ros2_ws/src/Tommy/tools/lidar_park.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

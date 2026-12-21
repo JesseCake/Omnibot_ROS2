@@ -44,3 +44,17 @@ the red dots should sit on the walls. You can also set the position by hand with
 It stops if the lidar sees something in the way or if the body seems to be
 touching something. The lidar sees about 60 degrees either side of straight
 ahead, at one height, so watch it.
+
+## Lidar motor
+
+The lidar spins whenever nothing holds it off, and closing its USB port lets go
+of it. `tools/lidar_park.py` keeps the port open and the motor off while no
+driver is using it. Normal launches still work. It runs as a user service:
+
+    mkdir -p ~/.config/systemd/user
+    cp tools/lidar-park.service ~/.config/systemd/user/
+    systemctl --user daemon-reload
+    systemctl --user enable --now lidar-park
+    sudo loginctl enable-linger $USER      # start at boot without logging in
+
+To remove it: `systemctl --user disable --now lidar-park`.
