@@ -28,3 +28,19 @@ It is saved on the Pico, not set at launch. The firmware repo
 There are two wheels each side, so they scrub sideways in turns and wheel
 odometry is poor at measuring them. `config/ekf_odom.yaml` uses the gyro
 (`/imu`) for turning and the wheels for distance.
+
+## Finding itself on the map
+
+The launch file assumes a fixed starting spot. If the robot is anywhere else,
+launch it, leave about 30 cm clear around the driven wheels, stand back, and run:
+
+    python3 ~/ros2_ws/src/Tommy/tools/find_me.py --publish
+
+It turns once on the spot, matches the lidar against the whole map, and sets the
+position only if one place clearly fits best. `find_me.png` shows the result:
+the red dots should sit on the walls. You can also set the position by hand with
+**2D Pose Estimate** in RViz.
+
+It stops if the lidar sees something in the way or if the body seems to be
+touching something. The lidar sees about 60 degrees either side of straight
+ahead, at one height, so watch it.
