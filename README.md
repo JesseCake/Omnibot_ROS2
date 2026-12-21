@@ -80,3 +80,7 @@ To fetch it on a new setup (needs `vcstool`):
 
     cd ~/ros2_ws
     vcs import src < src/Tommy/dependencies.repos
+
+That also fetches [our fork](https://github.com/JesseCake/MaixSense_ROS) of Sipeed's
+driver for the MaixSense A010 depth sensor. The sensor is not used by the launch
+file yet.

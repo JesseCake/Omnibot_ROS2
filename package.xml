@@ -17,6 +17,8 @@
 
   <!-- Our fork, see dependencies.repos: the original reports degrees, not radians -->
   <exec_depend>mpu6050driver</exec_depend>
+  <!-- Depth sensor, also our fork -->
+  <exec_depend>sipeed_tof_ms_a010</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

@@ -4,3 +4,7 @@ repositories:
     type: git
     url: https://github.com/JesseCake/ros2_mpu6050_driver.git
     version: units-and-rate
+  MaixSense_ROS:
+    type: git
+    url: https://github.com/JesseCake/MaixSense_ROS.git
+    version: main
