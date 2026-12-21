@@ -1,0 +1,6 @@
+# Source dependencies. From ~/ros2_ws:  vcs import src < src/Tommy/dependencies.repos
+repositories:
+  ros2_mpu6050_driver:
+    type: git
+    url: https://github.com/JesseCake/ros2_mpu6050_driver.git
+    version: units-and-rate
