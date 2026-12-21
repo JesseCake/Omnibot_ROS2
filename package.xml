@@ -19,6 +19,8 @@
   <exec_depend>mpu6050driver</exec_depend>
   <!-- Depth sensor, also our fork -->
   <exec_depend>sipeed_tof_ms_a010</exec_depend>
+  <!-- Finds low obstacles in the depth sensor's points -->
+  <exec_depend>depth_floor_filter</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

@@ -82,5 +82,6 @@ To fetch it on a new setup (needs `vcstool`):
     vcs import src < src/Tommy/dependencies.repos
 
 That also fetches [our fork](https://github.com/JesseCake/MaixSense_ROS) of Sipeed's
-driver for the MaixSense A010 depth sensor. The sensor is not used by the launch
-file yet.
+driver for the MaixSense A010 depth sensor, and
+[depth_floor_filter](https://github.com/JesseCake/depth_floor_filter), which picks
+low obstacles out of its readings. The launch file does not use either yet.

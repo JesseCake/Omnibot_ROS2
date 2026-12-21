@@ -8,3 +8,7 @@ repositories:
     type: git
     url: https://github.com/JesseCake/MaixSense_ROS.git
     version: main
+  depth_floor_filter:
+    type: git
+    url: https://github.com/JesseCake/depth_floor_filter.git
+    version: main
