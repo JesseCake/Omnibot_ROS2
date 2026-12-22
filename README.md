@@ -71,6 +71,29 @@ scans while it sleeps. To wake it by hand:
 Driving by hand wakes it too, but doesn't wait for it. Opening the lidar's serial
 port from another program stops the motor, so don't do that during a drive.
 
+## Depth sensor
+
+A MaixSense A010 sits low at the front, on its side with its left edge down, to
+see the floor and low obstacles the lidar misses. Its lens is 19.5 cm ahead of
+the middle of the wheels and 7.4 cm up (`depth_tf` in the launch file).
+`depth_floor_filter` finds the floor and keeps anything over 1 cm above it that
+stays put over several pictures (see its README). Nav2 gives the depth sensor its
+own costmap layer, `depth_layer`, so the lidar can't clear low things it sees over.
+It sees the floor from about 11 cm ahead of the lens to 1.5 m.
+
+The Pi doesn't get a power offer from the battery pack, so it assumes 3 A and
+limits all its USB ports together to 600 mA. Starting the lidar motor while the
+depth sensor's light is on goes over that: every USB device drops out, the
+Pico included. So they take turns:
+
+- The launch file starts the lidar only once the depth driver says its light is
+  off. It starts lit when powered, and the driver turns it off as it starts.
+- `lidar_gate.py` turns the depth sensor's light off before each lidar start,
+  and back on once scans arrive. It sleeps with the lidar.
+
+Once both are running, together they stay under the limit. Plugging in anything
+else may not; a powered USB hub would remove the limit.
+
 ## Gyro driver
 
 This needs [our fork](https://github.com/JesseCake/ros2_mpu6050_driver) of
@@ -84,4 +107,4 @@ To fetch it on a new setup (needs `vcstool`):
 That also fetches [our fork](https://github.com/JesseCake/MaixSense_ROS) of Sipeed's
 driver for the MaixSense A010 depth sensor, and
 [depth_floor_filter](https://github.com/JesseCake/depth_floor_filter), which picks
-low obstacles out of its readings. The launch file does not use either yet.
+low obstacles out of its readings.

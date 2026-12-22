@@ -1,6 +1,6 @@
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, ExecuteProcess, TimerAction, RegisterEventHandler
-from launch.event_handlers import OnProcessStart
+from launch.actions import IncludeLaunchDescription, ExecuteProcess, TimerAction, RegisterEventHandler, OpaqueFunction
+from launch.event_handlers import OnProcessStart, OnProcessIO, OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
@@ -89,7 +89,10 @@ def generate_launch_description():
 		name='depth_floor_filter',
 		output='screen',
 		parameters=[{'base_frame': 'base_link', 'floor_z': 0.0,
-			'min_range': 0.12}],  # nearer readings are the bumper or the edge of the view
+			'min_range': 0.12,  # nearer readings are the bumper or the edge of the view
+			# Socks and the like. Voting over pictures in the odom frame (the
+			# default) keeps the floor's noise out at this height.
+			'obstacle_height': 0.01}],
 	)
 
 	#oak_tf = Node(
@@ -169,6 +172,29 @@ def generate_launch_description():
 			'angle_max': 0.3927,   # 22.5 deg in radians
 		}]
 	)
+	# The lidar motor must not start while the depth sensor's light is on: the
+	# two together trip the Pi's USB current limit, and the sensor comes up lit
+	# when powered. Its driver turns the light off as it starts, so start the
+	# lidar once it says so. Also if the driver exits, or after 15 s anyway, so
+	# a missing depth sensor can't keep the lidar off.
+	lidar_started = []
+
+	def start_lidar_once(*_):
+		if lidar_started:
+			return None
+		lidar_started.append(True)
+		return [lidar_node]
+
+	def when_paused(event):
+		return start_lidar_once() if b'Paused until' in event.text else None
+
+	start_lidar = [
+		RegisterEventHandler(OnProcessIO(target_action=depth_node,
+			on_stdout=when_paused, on_stderr=when_paused)),
+		RegisterEventHandler(OnProcessExit(target_action=depth_node, on_exit=start_lidar_once)),
+		TimerAction(period=15.0, actions=[OpaqueFunction(function=start_lidar_once)]),
+	]
+
 	# Stops the lidar when idle, and wakes it before each goal
 	lidar_gate = ExecuteProcess(
 		cmd=['python3', os.path.expanduser('~/ros2_ws/src/Tommy/tools/lidar_gate.py')],
@@ -314,7 +340,7 @@ def generate_launch_description():
 		ekf_node,
 		#pointcloud_converter,
 		#voxel_filter_node,
-		lidar_node,
+		*start_lidar,  # lidar_node, once the depth sensor's light is off
 		lidar_gate,
 		#stop_when_lidar_starts,
 		#oakd_node,

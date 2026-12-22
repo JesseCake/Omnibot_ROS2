@@ -10,7 +10,7 @@ global_costmap:
       always_send_full_costmap: false
       transform_tolerance: 0.3
 
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "depth_layer", "inflation_layer"]
 
       # static layer picks up /map by default
       static_layer:
@@ -34,6 +34,35 @@ global_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 2.5
           obstacle_min_range: 0.0
+
+      # Same as in the local costmap. Low obstacles from the depth sensor, after depth_floor_filter has taken
+      # out the floor. A layer of its own, so the lidar (which sees over them)
+      # can't clear them. Only the depth sensor's own view of the floor does.
+      depth_layer:
+        plugin: nav2_costmap_2d::ObstacleLayer
+        enabled: true
+        footprint_clearing_enabled: true
+        observation_sources: depth_mark depth_clear
+        depth_mark:
+          topic: /depth_floor_filter/obstacles
+          sensor_frame: tof
+          data_type: PointCloud2
+          marking: true
+          clearing: false
+          min_obstacle_height: 0.0
+          max_obstacle_height: 0.5
+          obstacle_max_range: 1.6
+          obstacle_min_range: 0.0
+        depth_clear:
+          topic: /depth_floor_filter/clearing
+          sensor_frame: tof
+          data_type: PointCloud2
+          marking: false
+          clearing: true
+          min_obstacle_height: -0.1   # includes the floor it saw
+          max_obstacle_height: 0.5
+          raytrace_max_range: 1.6
+          raytrace_min_range: 0.0
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
