@@ -9,8 +9,9 @@ local_costmap:
       width: 5
       height: 5
       resolution: 0.05
-      # Body outline in metres from the middle of the driven wheels (measured)
-      footprint: "[[0.20, 0.135], [0.20, -0.135], [-0.10, -0.135], [-0.10, 0.135]]"
+      # Outline in metres from the middle of the driven wheels (measured):
+      # tray 34.5 cm wide reaching 31 cm forward, body 30 cm wide with the arms
+      footprint: "[[0.31, 0.1725], [0.31, -0.1725], [0.16, -0.1725], [0.16, -0.15], [-0.10, -0.15], [-0.10, 0.15], [0.16, 0.15], [0.16, 0.1725]]"
       publish_frequency: 2.0
       update_frequency: 10.0
       always_send_full_costmap: false

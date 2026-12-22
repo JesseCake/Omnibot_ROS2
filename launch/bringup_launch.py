@@ -42,16 +42,20 @@ def generate_launch_description():
 		]
 	)
 
-	#depth_tf = Node(
-	#	package='tf2_ros',
-	#	executable='static_transform_publisher',
-	#	name='maixsense_tf_pub',
-	#	arguments=[
-	#		'0', '0', '0.25',   # x y z   (edit to your mount)
-	#		'3.1416', '-1.5708', '0',      # R P Y   (edit orientation)
-	#		'base_link', 'tof'	# it's always "tof" in the maixsense driver
-	#	]
-	#)
+	# MaixSense A010 depth sensor, on its side with its left edge down. The lens
+	# is 19.5 cm ahead of the middle of the wheels and 7.4 cm up (from its view
+	# of the floor). The quaternion turns its optical frame to the robot's.
+	depth_tf = Node(
+		package='tf2_ros',
+		executable='static_transform_publisher',
+		name='depth_tf_pub',
+		arguments=[
+			'--x', '0.195', '--y', '0', '--z', '0.074',
+			'--qx', '0.70711', '--qy', '0', '--qz', '0.70711', '--qw', '0',
+			'--frame-id', 'base_link',
+			'--child-frame-id', 'tof',  # the driver always uses "tof"
+		]
+	)
 
 	# trying to stop jiggle from alternate sources of positioning:
 	#basefoot_tf = Node(
@@ -62,19 +66,29 @@ def generate_launch_description():
 	#)
 
 
-	#depth_node = Node(
- 	#	package='sipeed_tof_ms_a010',
-	#	executable='publisher',
-	#	name='maixsense_a010',
-	#	output='screen',
-	#	parameters=[{
-	#		# use the by-id symlink so it survives replug/reboot
-	#		'device': '/dev/serial/by-id/usb-SIPEED_SIPEED_Meta_Sense_Lite_202206_129813-if00-port0',
-	#		# optional: if the driver supports it in your build; otherwise omit
-	#		#'frame_id': 'maixsense_link',  # DOES NOT SUPPORT: ALWAYS=tof
-	#	}],
-	#	arguments=['--ros-args', '--log-level', 'maixsense_a010:=warn']
-	#)
+	depth_node = Node(
+		package='sipeed_tof_ms_a010',
+		executable='publisher',
+		name='maixsense_a010',
+		output='screen',
+		parameters=[{
+			'device': '/dev/serial/by-id/usb-SIPEED_SIPEED_Meta_Sense_Lite_202206_129813-if00-port0',
+		}],
+		# It exits if the sensor stops answering, so start it again
+		respawn=True,
+		respawn_delay=3.0,
+	)
+
+	# Picks out low obstacles from the depth sensor, allowing for the robot's lean.
+	# Publishes /depth_floor_filter/obstacles and /depth_floor_filter/clearing.
+	floor_filter = Node(
+		package='depth_floor_filter',
+		executable='floor_filter',
+		name='depth_floor_filter',
+		output='screen',
+		parameters=[{'base_frame': 'base_link', 'floor_z': 0.0,
+			'min_range': 0.12}],  # nearer readings are the bumper or the edge of the view
+	)
 
 	#oak_tf = Node(
 	#	package='tf2_ros',
@@ -291,9 +305,10 @@ def generate_launch_description():
 		micro_ros_agent,
 		imu_node,
 		lidar_tf,
-		#depth_tf, # disable for now
+		depth_tf,
 		#basefoot_tf,
-		#depth_node,  # disable for now
+		depth_node,
+		floor_filter,
 		ekf_node,
 		#pointcloud_converter,
 		#voxel_filter_node,
