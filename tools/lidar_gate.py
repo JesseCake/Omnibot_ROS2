@@ -7,6 +7,10 @@ lidar doesn't recover there is no answer, so the goal fails without driving.
 
 While the lidar is asleep AMCL is silent, so this repeats its last map->odom
 transform. Nav2 rejects goals if that goes stale.
+
+The depth sensor sleeps with the lidar. Its light is turned off before the
+lidar motor starts and back on once scans arrive: with both starting together,
+the Pi's USB ports go over their current limit and drop every device.
 """
 import time
 
@@ -20,13 +24,14 @@ from rclpy.qos import qos_profile_action_status_default, qos_profile_sensor_data
 from rclpy.task import Future
 from rclpy.time import Time
 from sensor_msgs.msg import LaserScan
-from std_srvs.srv import Empty
+from std_srvs.srv import Empty, SetBool
 from tf2_msgs.msg import TFMessage
 from tf2_ros import TransformBroadcaster
 
 ACTIONS = ("navigate_to_pose", "navigate_through_poses", "follow_path", "spin", "backup", "drive_on_heading")
 WAKE_HOLD = 12.0   # s, time to start using the lidar after asking for it
 FRESH_SCANS = 5
+DEPTH_PAUSE_WAIT = 3.0   # s, then start the lidar anyway
 
 
 class LidarGate(Node):
@@ -44,6 +49,9 @@ class LidarGate(Node):
         self.tf = TransformBroadcaster(self)
         self.starter = self.create_client(Empty, "start_motor", callback_group=group)
         self.stopper = self.create_client(Empty, "stop_motor", callback_group=group)
+        depth = self.declare_parameter("depth_enable_service", "maixsense_a010/enable").value
+        self.depth = self.create_client(SetBool, depth, callback_group=group)
+        self.depth_on, self.depth_order, self.start_after = None, 0.0, None
         self.create_service(Empty, "lidar/wake", self.on_wake, callback_group=group)
         self.create_subscription(LaserScan, "scan", self.on_scan, qos_profile_sensor_data)
         self.create_subscription(TFMessage, "tf", self.on_tf, 50)
@@ -61,7 +69,7 @@ class LidarGate(Node):
             self.asleep = False
             self.scans, self.position_fresh = 0, False
             self.woken, self.woken_ros = time.monotonic(), self.get_clock().now()
-            self.order(self.starter)
+            self.start_lidar()
 
     def wake(self):
         self.keep_awake(WAKE_HOLD)
@@ -70,6 +78,44 @@ class LidarGate(Node):
         self.last_order = time.monotonic()
         if client.service_is_ready():
             client.call_async(Empty.Request())
+
+    def start_lidar(self):
+        """Turn the depth sensor's light off, then start the lidar motor."""
+        self.last_order = time.monotonic()
+        if not self.depth.service_is_ready():
+            self.order(self.starter)  # no depth sensor running
+            return
+        self.start_after = time.monotonic() + DEPTH_PAUSE_WAIT
+        self.set_depth(False).add_done_callback(lambda f: self.start_now())
+
+    def start_now(self):
+        if self.start_after is not None:
+            self.start_after = None
+            self.order(self.starter)
+
+    def set_depth(self, on):
+        self.depth_order = time.monotonic()
+        self.depth_on = None  # unknown until it answers
+        future = self.depth.call_async(SetBool.Request(data=on))
+
+        def done(f):
+            if f.result() is not None and f.result().success:
+                self.depth_on = on
+        future.add_done_callback(done)
+        return future
+
+    def update_depth(self, now):
+        if self.start_after is not None:
+            if now > self.start_after:
+                self.get_logger().warn("The depth sensor didn't pause, starting the lidar anyway")
+                self.start_now()
+            return
+        wanted = not self.asleep and self.scans >= FRESH_SCANS
+        since = now - self.depth_order
+        # Repeated while wanted, as a restarted driver comes up paused
+        if self.depth.service_is_ready() and (
+                (self.depth_on != wanted and since > 1) or (wanted and since > 10)):
+            self.set_depth(wanted)
 
     def is_ready(self):
         return (not self.asleep and self.scans >= FRESH_SCANS and self.position_fresh
@@ -116,11 +162,12 @@ class LidarGate(Node):
             self.get_logger().info("Idle, stopping the lidar")
             self.asleep = True
             self.order(self.stopper)
-        elif now - self.last_order > 5:
+        elif now - self.last_order > 5 and self.start_after is None:
             if self.asleep and now - self.last_scan < 1:
                 self.order(self.stopper)
             elif not self.asleep and now - self.last_scan > 5:
-                self.order(self.starter)
+                self.start_lidar()
+        self.update_depth(now)
         # Only while deliberately asleep or just waking, so a lidar that fails
         # during a drive still stops it.
         if self.map_odom is not None and (self.asleep or (not self.position_fresh and now - self.woken < 10)):

@@ -73,6 +73,8 @@ def generate_launch_description():
 		output='screen',
 		parameters=[{
 			'device': '/dev/serial/by-id/usb-SIPEED_SIPEED_Meta_Sense_Lite_202206_129813-if00-port0',
+			# lidar_gate turns it on once the lidar is spinning
+			'start_enabled': False,
 		}],
 		# It exits if the sensor stops answering, so start it again
 		respawn=True,
