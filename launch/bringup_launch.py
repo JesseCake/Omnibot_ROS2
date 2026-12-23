@@ -92,7 +92,10 @@ def generate_launch_description():
 			'min_range': 0.12,  # nearer readings are the bumper or the edge of the view
 			# Socks and the like. Voting over pictures in the odom frame (the
 			# default) keeps the floor's noise out at this height.
-			'obstacle_height': 0.01}],
+			'obstacle_height': 0.01,
+			# Past about 1 m the A010 reads the floor as rising (2-4 cm by 1.4 m),
+			# which at 1 cm marks a false wall across the hallway
+			'max_range': 1.0}],
 	)
 
 	#oak_tf = Node(

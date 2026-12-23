@@ -32,7 +32,8 @@ odometry is poor at measuring them. `config/ekf_odom.yaml` uses the gyro
 ## Finding itself on the map
 
 The launch file assumes a fixed starting spot. If the robot is anywhere else,
-launch it, leave about 30 cm clear around the driven wheels, stand back, and run:
+launch it, leave about 40 cm clear around the driven wheels (the tray's corners
+swing out 36 cm), stand back, and run:
 
     python3 ~/ros2_ws/src/Tommy/tools/find_me.py --publish
 
@@ -79,7 +80,16 @@ the middle of the wheels and 7.4 cm up (`depth_tf` in the launch file).
 `depth_floor_filter` finds the floor and keeps anything over 1 cm above it that
 stays put over several pictures (see its README). Nav2 gives the depth sensor its
 own costmap layer, `depth_layer`, so the lidar can't clear low things it sees over.
-It sees the floor from about 11 cm ahead of the lens to 1.5 m.
+It sees the floor from about 11 cm ahead of the lens.
+
+Depth readings are used only out to 1 m (`max_range` in the launch file). From
+this low, the A010 looks along the floor at a shallow angle, and past about 1 m
+it reads the floor as rising: 2-4 cm by 1.4 m. With the 1 cm obstacle height,
+that marked a false wall across the hallway, and the planner found no way
+through. Within 1 m socks and the like are caught reliably, which at this
+robot's speed is about 10 seconds of warning. To see further, the obstacle
+height would have to grow with distance (say 1 cm close in, about 5 cm at
+1.5 m), so taller things are still seen far out; that isn't done yet.
 
 The Pi doesn't get a power offer from the battery pack, so it assumes 3 A and
 limits all its USB ports together to 600 mA. Starting the lidar motor while the

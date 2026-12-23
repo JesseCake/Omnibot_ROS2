@@ -19,7 +19,7 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt
 
 LIDAR_X = 0.15            # m ahead of the driven wheels
-SWEEP_R = 0.241 + 0.03    # m, front corners plus a margin
+SWEEP_R = 0.355 + 0.03    # m, the tray's front corners plus a margin
 VIEW = math.radians(60)   # the case hides the rest
 MIN_R, MAX_R = 0.15, 6.0
 DEFAULT_MAP = os.path.expanduser("~/ros2_ws/src/Tommy/config/apartment_map.yaml")
@@ -213,6 +213,8 @@ def drive(args):
     node.create_subscription(Odometry, "odom", on_odom, 50)
     node.create_subscription(LaserScan, "scan", on_scan, qos_profile_sensor_data)
     pub = node.create_publisher(Twist, "cmd_vel", 10)
+    others = [0]  # drive commands from anything else, such as a Nav2 goal
+    node.create_subscription(Twist, "cmd_vel", lambda m: others.__setitem__(0, others[0] + 1), 10)
 
     def spin(s):
         end = time.time() + s
@@ -226,8 +228,13 @@ def drive(args):
     spin(4)
     if not (st["t_imu"] and st["t_odom"] and st["t_scan"]):
         raise SystemExit("Not moving: need /imu, /odom and /scan")
-    if pub.get_subscription_count() < 1 or node.count_publishers("cmd_vel") > 1:
-        raise SystemExit("Not moving: no motors, or something else can drive")
+    # Nav2 holds publishers on cmd_vel even when idle, so look for commands
+    motors = [i for i in node.get_subscriptions_info_by_topic("cmd_vel")
+              if i.node_name not in (node.get_name(), "lidar_gate")]
+    if not motors:
+        raise SystemExit("Not moving: nothing is listening to cmd_vel (no motors)")
+    if others[0]:
+        raise SystemExit("Not moving: something else is sending drive commands")
     st["z"].clear()
     spin(1.5)
     bias[0] = float(np.mean(st["z"]))
@@ -246,7 +253,8 @@ def drive(args):
         turned, wheels = abs(st["yaw"] - history[0][1]), abs(st["wheels"] - history[0][2])
         if st["close"] is not None:
             why = "something close, at %.2f m ahead, %.2f m left" % tuple(st["close"])
-        elif wheels > math.radians(10) and turned < 0.6 * wheels:
+        # Skid steering slips on carpet (about 0.7 there); a jam turns almost nothing
+        elif wheels > math.radians(10) and turned < args.slip * wheels:
             why = "wheels turning but the robot isn't: touching something?"
         elif now - min(st["t_imu"], st["t_odom"]) > 0.4 or now - st["t_scan"] > 0.6:
             why = "a sensor stopped"
@@ -298,6 +306,8 @@ def main():
     ap.add_argument("--scan-only", action="store_true", help="turn and save, match later with --replay")
     ap.add_argument("--right", action="store_true", help="turn right instead of left")
     ap.add_argument("--speed", type=float, default=0.4, help="rad/s")
+    ap.add_argument("--slip", type=float, default=0.35,
+                    help="stop if the robot turns less than this share of what the wheels turn")
     ap.add_argument("--save", default="find_me.npz")
     ap.add_argument("--image", default="find_me.png")
     args = ap.parse_args()
