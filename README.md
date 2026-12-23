@@ -46,6 +46,48 @@ It stops if the lidar sees something in the way or if the body seems to be
 touching something. The lidar sees about 60 degrees either side of straight
 ahead, at one height, so watch it.
 
+## Making a new map
+
+The lidar draws the map; the depth sensor still keeps the robot off low things,
+which never go into the map (they come and go). Clear the floor as much as you
+can, open the doors, put the robot somewhere with room to turn, and launch in
+mapping mode:
+
+    ros2 launch tommy bringup_launch.py mapping:=true
+    python3 ~/ros2_ws/src/Tommy/tools/frontier_explorer.py --name house_map_8
+
+The explorer drives to the edges of what is mapped until it can reach no more, or
+for 30 minutes (`--minutes`). Then it saves `config/NAME.yaml` and `.pgm`, plus
+slam_toolbox's own copy (`.posegraph`, `.data`). Give a new `--name` each time so a
+bad run can't replace a good map. Ctrl-C stops it and saves; `--save-only` just
+saves the map so far, and `--dry-run` shows the choices without moving. How it
+chooses is described at the top of the script. The lidar can't see low, high or
+behind, so stay nearby.
+
+To carry on from a saved map, say where the robot is on it (metres, radians):
+
+    ros2 launch tommy bringup_launch.py mapping:=true continue_map:=$HOME/ros2_ws/src/Tommy/config/house_map_7 start_pose:=x,y,yaw
+
+If you pick the robot up while mapping, SLAM doesn't notice. Restart it like this
+with the new position before driving or saving.
+
+`house_map_7` is the best map so far. It draws the gap at the foot of the bed about
+10 cm too narrow. To use it:
+
+    ros2 launch tommy bringup_launch.py map:=$HOME/ros2_ws/src/Tommy/config/house_map_7.yaml
+
+or change `map` in the launch file to make it the default. `find_me.py` takes
+`--map` the same way.
+
+Mapping mode plans with Nav2's Smac State Lattice planner, which checks the real
+outline, tray included, and drives with Regulated Pure Pursuit. When stuck, Nav2
+waits, backs up 15 cm once, then clears its costmaps. What was tried, and why it
+was kept or dropped, is in `MAPPING_GOALS.md`.
+
+While mapping the lidar never sleeps, and the global costmap is a 20 m square
+that rolls with the robot (`config/global_costmap_mapping.yaml`), because the
+map starts smaller than the house and may not even include the robot.
+
 ## Lidar motor
 
 The lidar spins whenever nothing holds it off, and closing its USB port lets go
@@ -77,18 +119,21 @@ port from another program stops the motor, so don't do that during a drive.
 A MaixSense A010 sits low at the front, on its side with its left edge down, to
 see the floor and low obstacles the lidar misses. Its lens is 19.5 cm ahead of
 the middle of the wheels and 7.4 cm up (`depth_tf` in the launch file).
-`depth_floor_filter` finds the floor and keeps anything over 1 cm above it that
-stays put over several pictures (see its README). Nav2 gives the depth sensor its
-own costmap layer, `depth_layer`, so the lidar can't clear low things it sees over.
+`depth_floor_filter` finds the floor and keeps anything over 2 cm above it that
+stays put over several pictures, and drops false points behind edges such as door
+frames (`trail_deg`; see its README). Nav2's local costmap gives the depth sensor
+its own layer, `depth_layer`, so the lidar can't clear low things it sees over. The
+planner's costmap leaves it out: one false reading there could shut a doorway.
 It sees the floor from about 11 cm ahead of the lens.
 
 Depth readings are used only out to 1 m (`max_range` in the launch file). From
 this low, the A010 looks along the floor at a shallow angle, and past about 1 m
-it reads the floor as rising: 2-4 cm by 1.4 m. With the 1 cm obstacle height,
+it reads the floor as rising: 2-4 cm by 1.4 m. With the earlier 1 cm obstacle height,
 that marked a false wall across the hallway, and the planner found no way
-through. Within 1 m socks and the like are caught reliably, which at this
+through. Within 1 m low things over 2 cm should be caught (not retested since it
+was raised from 1 cm; flat socks may be missed), which at this
 robot's speed is about 10 seconds of warning. To see further, the obstacle
-height would have to grow with distance (say 1 cm close in, about 5 cm at
+height would have to grow with distance (say 2 cm close in, about 5 cm at
 1.5 m), so taller things are still seen far out; that isn't done yet.
 
 The Pi doesn't get a power offer from the battery pack, so it assumes 3 A and

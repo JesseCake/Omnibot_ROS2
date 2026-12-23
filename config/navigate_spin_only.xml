@@ -1,14 +1,16 @@
 <!--
-  This Behavior Tree replans the global path once every 15 seconds or if the path becomes invalid. It also has
-  recovery actions specific to planning / control as well as general system issues.
-  This will be continuous if a kinematically valid planner is selected.
+  Tommy's navigation tree (normal and mapping mode). Replans every 10 s or when
+  the path becomes invalid. Recoveries suit a robot that sees only ahead: the
+  costmaps' memory of what's beside and behind it is kept while it backs up
+  (collision-checked against it), and cleared only as the last resort.
 -->
 <root BTCPP_format="4" main_tree_to_execute="MainTree">
   <BehaviorTree ID="MainTree">
     <Sequence name="WakeLidarThenNavigate">
     <!-- Not relocalizing: this node type just calls an Empty service. tools/lidar_gate.py answers once the lidar is ready. -->
     <ReinitializeGlobalLocalization name="WakeLidar" service_name="lidar/wake" server_timeout="15000"/>
-    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+    <!-- 3 rounds of recovery, then give up (was 6: about a minute per goal) -->
+    <RecoveryNode number_of_retries="3" name="NavigateRecovery">
       <PipelineSequence name="NavigateWithReplanning">
         <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
         <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
@@ -26,7 +28,9 @@
               </ReactiveSequence>
               <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
             </Fallback>
-            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+            <!-- Not clearing the global costmap here: that wiped the depth sensor's
+                 memory of low obstacles on every failed plan -->
+            <Wait wait_duration="1.0"/>
           </RecoveryNode>
         </RateController>
         <RecoveryNode number_of_retries="1" name="FollowPath">
@@ -37,13 +41,20 @@
       <ReactiveFallback name="RecoveryFallback">
         <GoalUpdated/>
         <RoundRobin name="RecoveryActions">
+          <!-- One per round, in this order -->
+          <!-- 1. Let the costmaps refresh -->
+          <Wait wait_duration="2.0"/>
+          <!-- 2. Straight back, slowly, the way it came: e.g. to get clear when the
+               planner says the robot doesn't fit where it stands ("Start occupied") -->
+          <BackUp backup_dist="0.15" backup_speed="0.03"/>
+          <!-- No quarter turn: in a narrow gap it left him sideways with no route out, and
+               the controller already turns on the spot to face a new path. No second
+               back-up either: he can't see behind, and two in a row put him against a bed -->
+          <!-- 3. Last resort: forget the costmaps (also forgets what's beside and behind) -->
           <Sequence name="ClearingActions">
             <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
             <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
           </Sequence>
-          <Spin spin_dist="1.57"/>
-          <Wait wait_duration="2.0"/>
-          <!-- <BackUp backup_dist="0.30" backup_speed="0.15"/>  CANCELLING BACKUP FOR NOW -->
         </RoundRobin>
       </ReactiveFallback>
     </RecoveryNode>

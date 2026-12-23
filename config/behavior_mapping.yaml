@@ -1,0 +1,7 @@
+# Added to behavior_server_params.yaml while mapping (mapping:=true). Slower
+# turns on the spot: the wheels slip less on carpet, and with the lidar's
+# narrow view SLAM gets more overlapping scans to match.
+behavior_server:
+  ros__parameters:
+    max_rotational_vel: 0.4
+    min_rotational_vel: 0.4

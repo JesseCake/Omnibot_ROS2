@@ -1,0 +1,15 @@
+# Mapping mode's planner: Nav2's Smac State Lattice planner, which plans
+# position and heading together and checks Tommy's real footprint (from the
+# global costmap) at every pose, so the tray is never treated as a disc.
+# Its moves are Nav2's own sample set for differential-drive robots
+# (gentle arcs of at least 0.5 m radius, straight runs, turns on the spot),
+# unmodified. Everything else is Nav2's default, except:
+planner_server:
+  ros__parameters:
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_smac_planner::SmacPlannerLattice"
+      lattice_filepath: "/opt/ros/jazzy/share/nav2_smac_planner/sample_primitives/5cm_resolution/0.5m_turning_radius/diff/output.json"
+      # Give up on an unreachable goal in 2 s rather than 5: the explorer
+      # checks each frontier with the planner before choosing it
+      max_planning_time: 2.0

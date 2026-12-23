@@ -1,0 +1,9 @@
+# Added to global_costmap_params.yaml while mapping (mapping:=true). The map
+# grows as the robot explores and at first may not even include the robot, so
+# the global costmap is a square that rolls along with it instead.
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      rolling_window: true
+      width: 20
+      height: 20

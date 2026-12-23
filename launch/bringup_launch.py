@@ -1,10 +1,17 @@
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, ExecuteProcess, TimerAction, RegisterEventHandler, OpaqueFunction
+from launch.actions import IncludeLaunchDescription, ExecuteProcess, TimerAction, RegisterEventHandler, OpaqueFunction, DeclareLaunchArgument, EmitEvent
+from launch.events import matches_action
+from launch.conditions import IfCondition, UnlessCondition
+from launch.substitutions import LaunchConfiguration
 from launch.event_handlers import OnProcessStart, OnProcessIO, OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch_ros.actions import Node
+from launch_ros.actions import LifecycleNode, Node
+from launch_ros.event_handlers import OnStateTransition
+from launch_ros.events.lifecycle import ChangeState
+from lifecycle_msgs.msg import Transition
 from ament_index_python.packages import get_package_share_directory
 import os
+import yaml
 
 def generate_launch_description():
 	bringup_dir = get_package_share_directory('tommy')
@@ -18,6 +25,22 @@ def generate_launch_description():
 	behavior_params = bringup_dir + '/config/behavior_server_params.yaml'
 	bt_params = bringup_dir + '/config/bt_navigator_params.yaml'
 	#oakd_params = bringup_dir + '/config/oakd_params.yaml'
+
+	# mapping:=true builds a new map with slam_toolbox instead of localising on a
+	# saved one (see README). map:=... picks the saved map to use.
+	mapping = LaunchConfiguration('mapping')
+	launch_args = [
+		DeclareLaunchArgument('mapping', default_value='false',
+			description='Build a new map with slam_toolbox instead of using a saved one'),
+		DeclareLaunchArgument('continue_map', default_value='',
+			description='While mapping: carry on from this saved slam_toolbox map '
+				'(path without extension), so navigation knows the house'),
+		DeclareLaunchArgument('start_pose', default_value='0,0,0',
+			description='With continue_map: where the robot is on it, "x,y,yaw" (m, rad)'),
+		DeclareLaunchArgument('map',
+			default_value=os.path.expanduser('~/ros2_ws/src/Tommy/config/apartment_map.yaml'),
+			description='Saved map (yaml) to localise on'),
+	]
 
 	#debugging:
 	#print("Controller params file:", controller_params)
@@ -90,12 +113,18 @@ def generate_launch_description():
 		output='screen',
 		parameters=[{'base_frame': 'base_link', 'floor_z': 0.0,
 			'min_range': 0.12,  # nearer readings are the bumper or the edge of the view
-			# Socks and the like. Voting over pictures in the odom frame (the
-			# default) keeps the floor's noise out at this height.
-			'obstacle_height': 0.01,
+			# Low things on the floor. 1 cm also marked false patches 1-2 cm high
+			# in front of the tray. Voting over pictures in the odom frame (the
+			# default) helps keep the floor's noise out.
+			'obstacle_height': 0.02,
 			# Past about 1 m the A010 reads the floor as rising (2-4 cm by 1.4 m),
 			# which at 1 cm marks a false wall across the hallway
-			'max_range': 1.0}],
+			'max_range': 1.0,
+			# Drop the false points the A010 strings out behind edges such as door
+			# frames, which narrowed the bedroom doorway
+			'trail_deg': 15.0,
+			# The robot's pose from the EKF rather than every TF message: cheaper
+			'odom_topic': '/odometry/filtered'}],
 	)
 
 	#oak_tf = Node(
@@ -171,6 +200,9 @@ def generate_launch_description():
 			'serial_port': '/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0',
 			'serial_baudrate': 115200,
 			'frame_id': 'lidar_link',
+			# Same number of points in every scan, at fixed angles. slam_toolbox
+			# drops any scan whose count differs from its first one.
+			'angle_compensate': True,
 			'angle_min': -0.3927,  # -22.5 deg in radians - we can only see the front 45 degrees in the case!
 			'angle_max': 0.3927,   # 22.5 deg in radians
 		}]
@@ -201,8 +233,50 @@ def generate_launch_description():
 	# Stops the lidar when idle, and wakes it before each goal
 	lidar_gate = ExecuteProcess(
 		cmd=['python3', os.path.expanduser('~/ros2_ws/src/Tommy/tools/lidar_gate.py')],
-		output='screen'
+		output='screen',
+		condition=UnlessCondition(mapping),
 	)
+	# While mapping, never sleep: slam_toolbox needs every scan
+	lidar_gate_mapping = ExecuteProcess(
+		cmd=['python3', os.path.expanduser('~/ros2_ws/src/Tommy/tools/lidar_gate.py'),
+			'--ros-args', '-p', 'idle_seconds:=0.0'],
+		output='screen',
+		condition=IfCondition(mapping),
+	)
+
+	# Builds the map from the lidar while mapping. The depth sensor still feeds
+	# the costmaps, so low things are avoided but never drawn into the map.
+	# slam_toolbox: takes every scan, keeps the robot's position right while
+	# mapping, and its map is the one saved. With continue_map it starts from a saved
+	# map (at start_pose) instead of a blank one, so routes are known from the
+	# start. Started here rather than with slam_toolbox's launch file so the
+	# saved map can be passed in.
+	def tracker_params(context):
+		with open(bringup_dir + '/config/slam_toolbox_mapping_config.yaml') as f:
+			p = yaml.safe_load(f)['slam_toolbox']['ros__parameters']
+		p.update({'use_sim_time': False, 'use_lifecycle_manager': False})
+		saved = LaunchConfiguration('continue_map').perform(context)
+		if saved:
+			p['map_file_name'] = os.path.expanduser(saved)
+			p['map_start_pose'] = [float(v) for v in LaunchConfiguration('start_pose').perform(context).split(',')]
+		return p
+
+	def tracker_nodes(context):
+		node = LifecycleNode(
+			package='slam_toolbox', executable='async_slam_toolbox_node',
+			name='slam_toolbox', namespace='', output='screen',
+			parameters=[tracker_params(context)],
+		)
+		configure = EmitEvent(event=ChangeState(lifecycle_node_matcher=matches_action(node),
+			transition_id=Transition.TRANSITION_CONFIGURE))
+		activate = RegisterEventHandler(OnStateTransition(
+			target_lifecycle_node=node, start_state='configuring', goal_state='inactive',
+			entities=[EmitEvent(event=ChangeState(lifecycle_node_matcher=matches_action(node),
+				transition_id=Transition.TRANSITION_ACTIVATE))]))
+		return [node, activate, configure]
+
+	slam = OpaqueFunction(function=tracker_nodes, condition=IfCondition(mapping))
+
 	# action to stop the motor on launch:
 	stop_when_lidar_starts = RegisterEventHandler(
 		OnProcessStart(
@@ -220,7 +294,8 @@ def generate_launch_description():
 		executable='map_server',
 		name='map_server',
 		output='screen',
-		parameters=[map_params]
+		parameters=[map_params, {'yaml_filename': LaunchConfiguration('map')}],
+		condition=UnlessCondition(mapping),
 	)
 	# AMCL localization
 	amcl = Node(
@@ -228,7 +303,8 @@ def generate_launch_description():
 		executable='amcl',
 		name='amcl',
 		output='screen',
-		parameters=[amcl_params]
+		parameters=[amcl_params],
+		condition=UnlessCondition(mapping),
 	)
 	# initial pose for starting from dock:
 	auto_initial_pose = RegisterEventHandler(
@@ -269,6 +345,18 @@ def generate_launch_description():
 		output='screen',
 		parameters=[controller_params, local_costmap_params],
 		#arguments=['--ros-args', '--log-level', 'nav2_controller:=debug']
+		condition=UnlessCondition(mapping),
+	)
+	# While mapping: arrive roughly, any heading (see config/controller_mapping.yaml)
+	controller_server_mapping = Node(
+		package='nav2_controller',
+		executable='controller_server',
+		name='controller_server',
+		output='screen',
+		parameters=[controller_params, local_costmap_params,
+			bringup_dir + '/config/controller_mapping.yaml'],
+		#arguments=['--ros-args', '--log-level', 'nav2_controller:=debug']
+		condition=IfCondition(mapping),
 	)
 	# Planner server (global costmap)
 	planner_server = Node(
@@ -276,7 +364,20 @@ def generate_launch_description():
 		executable='planner_server',
 		name='planner_server',
 		output='screen',
-		parameters=[planner_params, global_costmap_params]
+		parameters=[planner_params, global_costmap_params],
+		condition=UnlessCondition(mapping),
+	)
+	# While mapping the map starts out smaller than the house (and may not even
+	# include the robot), so the global costmap rolls along with the robot
+	planner_server_mapping = Node(
+		package='nav2_planner',
+		executable='planner_server',
+		name='planner_server',
+		output='screen',
+		parameters=[planner_params, global_costmap_params,
+			bringup_dir + '/config/global_costmap_mapping.yaml',
+			bringup_dir + '/config/planner_lattice_mapping.yaml'],
+		condition=IfCondition(mapping),
 	)
 	# Behaviour server (recovery behaviours)
 	behavior_server = Node(
@@ -284,7 +385,17 @@ def generate_launch_description():
 		executable='behavior_server',
 		name='behavior_server',
 		output='screen',
-		parameters=[behavior_params]
+		parameters=[behavior_params],
+		condition=UnlessCondition(mapping),
+	)
+	# While mapping: slower turns on the spot (see config/behavior_mapping.yaml)
+	behavior_server_mapping = Node(
+		package='nav2_behaviors',
+		executable='behavior_server',
+		name='behavior_server',
+		output='screen',
+		parameters=[behavior_params, bringup_dir + '/config/behavior_mapping.yaml'],
+		condition=IfCondition(mapping),
 	)
 	# BT Navigator
 	bt_navigator = Node(
@@ -295,29 +406,24 @@ def generate_launch_description():
 		parameters=[bt_params]
 	)
 
-	# Lifecycle Manager
-	lifecycle_manager_node = Node(
-		package='nav2_lifecycle_manager',
-		executable='lifecycle_manager',
-		name='lifecycle_manager_navigation',
-		output='screen',
-		parameters=[{
-			'use_sim_time': False,
-			'autostart': True,
-			'node_names': [
-				'map_server',
-				'amcl',
-				'behavior_server',
-				'bt_navigator',
-				'planner_server',
-				'controller_server',
-			]
-		}]
-	)
+	# Lifecycle Manager. slam_toolbox starts itself, so mapping leaves out the
+	# map server and AMCL.
+	nav_nodes = ['behavior_server', 'bt_navigator', 'planner_server', 'controller_server']
+
+	def lifecycle(names, condition):
+		return Node(
+			package='nav2_lifecycle_manager',
+			executable='lifecycle_manager',
+			name='lifecycle_manager_navigation',
+			output='screen',
+			parameters=[{'use_sim_time': False, 'autostart': True, 'node_names': names}],
+			condition=condition,
+		)
 
 	lifecycle_manager = TimerAction(
 		period=5.0,  # wait 5 seconds for other nodes
-		actions=[lifecycle_manager_node]
+		actions=[lifecycle(['map_server', 'amcl'] + nav_nodes, UnlessCondition(mapping)),
+		         lifecycle(nav_nodes, IfCondition(mapping))]
 	)
 
 	# Motor tuning lives in the Pico's flash, so it isn't set here.
@@ -332,7 +438,7 @@ def generate_launch_description():
 		parameters=[os.path.join(get_package_share_directory('mpu6050driver'), 'params', 'mpu6050.yaml')]
 	)
 
-	return LaunchDescription([
+	return LaunchDescription(launch_args + [
 		micro_ros_agent,
 		imu_node,
 		lidar_tf,
@@ -345,12 +451,17 @@ def generate_launch_description():
 		#voxel_filter_node,
 		*start_lidar,  # lidar_node, once the depth sensor's light is off
 		lidar_gate,
+		lidar_gate_mapping,
+		slam,
 		#stop_when_lidar_starts,
 		#oakd_node,
 		map_server,
 		amcl,
 		auto_initial_pose,
 		planner_server,
+		planner_server_mapping,
+		controller_server_mapping,
+		behavior_server_mapping,
 		controller_server,
 		behavior_server,
 		bt_navigator,

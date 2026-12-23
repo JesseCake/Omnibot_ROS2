@@ -10,7 +10,7 @@ global_costmap:
       always_send_full_costmap: false
       transform_tolerance: 0.3
 
-      plugins: ["static_layer", "obstacle_layer", "depth_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
 
       # static layer picks up /map by default
       static_layer:
@@ -35,38 +35,18 @@ global_costmap:
           obstacle_max_range: 2.5
           obstacle_min_range: 0.0
 
-      # Same as in the local costmap. Low obstacles from the depth sensor, after depth_floor_filter has taken
-      # out the floor. A layer of its own, so the lidar (which sees over them)
-      # can't clear them. Only the depth sensor's own view of the floor does.
-      depth_layer:
-        plugin: nav2_costmap_2d::ObstacleLayer
-        enabled: true
-        footprint_clearing_enabled: true
-        observation_sources: depth_mark depth_clear
-        depth_mark:
-          topic: /depth_floor_filter/obstacles
-          sensor_frame: tof
-          data_type: PointCloud2
-          marking: true
-          clearing: false
-          min_obstacle_height: 0.0
-          max_obstacle_height: 0.5
-          obstacle_max_range: 1.6
-          obstacle_min_range: 0.0
-        depth_clear:
-          topic: /depth_floor_filter/clearing
-          sensor_frame: tof
-          data_type: PointCloud2
-          marking: false
-          clearing: true
-          min_obstacle_height: -0.1   # includes the floor it saw
-          max_obstacle_height: 0.5
-          raytrace_max_range: 1.6
-          raytrace_min_range: 0.0
+      # No depth layer here, on purpose: the depth sensor is for avoiding low
+      # things right in front (local costmap only). Its marks are lethal, and
+      # only clear when the depth sensor (1 m reach) sees that floor again, so
+      # in the planner's map a single false reading (a rug edge reads 2.5-3 cm
+      # high) stayed as a wall across a doorway. Routes are planned on the
+      # lidar and the map.
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         enabled: true
-        inflation_radius: 0.3
+        # Cost rises gently from 55 cm out, so the cheapest path runs down the
+        # middle of doorways and hallways instead of along the frames
+        inflation_radius: 0.55
         cost_scaling_factor: 3.0
 

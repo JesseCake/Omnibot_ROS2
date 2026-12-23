@@ -37,6 +37,7 @@ DEPTH_PAUSE_WAIT = 3.0   # s, then start the lidar anyway
 class LidarGate(Node):
     def __init__(self):
         super().__init__("lidar_gate")
+        # 0 never sleeps, as while mapping
         self.idle_after = self.declare_parameter("idle_seconds", 5.0).value
         self.asleep = False
         self.woken = self.last_order = time.monotonic()
@@ -54,7 +55,12 @@ class LidarGate(Node):
         self.depth_on, self.depth_order, self.start_after = None, 0.0, None
         self.create_service(Empty, "lidar/wake", self.on_wake, callback_group=group)
         self.create_subscription(LaserScan, "scan", self.on_scan, qos_profile_sensor_data)
-        self.create_subscription(TFMessage, "tf", self.on_tf, 50)
+        # Reading every TF message in Python costs 10-15% of a core, so it only
+        # listens when it needs the position: after waking until it is fresh,
+        # and briefly before sleeping, to store the latest. Asleep it repeats that.
+        self.tf_sub = self.create_subscription(TFMessage, "tf", self.on_tf, 50)
+        self.sampling = None   # when it started listening before sleeping
+        self.got_new = False   # a fresh position arrived since then
         self.create_subscription(Twist, "cmd_vel", self.on_cmd, 10)
         self.create_subscription(PoseWithCovarianceStamped, "initialpose", lambda m: self.wake(), 1)
         for a in ACTIONS:
@@ -69,7 +75,15 @@ class LidarGate(Node):
             self.asleep = False
             self.scans, self.position_fresh = 0, False
             self.woken, self.woken_ros = time.monotonic(), self.get_clock().now()
+            self.listen(True)
             self.start_lidar()
+
+    def listen(self, on):
+        if on and self.tf_sub is None:
+            self.tf_sub = self.create_subscription(TFMessage, "tf", self.on_tf, 50)
+        elif not on and self.tf_sub is not None:
+            self.destroy_subscription(self.tf_sub)
+            self.tf_sub = None
 
     def wake(self):
         self.keep_awake(WAKE_HOLD)
@@ -149,7 +163,7 @@ class LidarGate(Node):
             if (t.header.frame_id == "map" and t.child_frame_id == "odom" and not self.asleep
                     and Time.from_msg(t.header.stamp) > self.woken_ros + Duration(seconds=0.6)
                     and Time.from_msg(t.header.stamp) > self.get_clock().now() + Duration(seconds=0.4)):
-                self.map_odom, self.position_fresh = t, True
+                self.map_odom, self.position_fresh, self.got_new = t, True, True
 
     def tick(self):
         now = time.monotonic()
@@ -158,15 +172,26 @@ class LidarGate(Node):
         if self.is_ready() and self.ready is not None and not self.ready.done():
             self.get_logger().info(f"Lidar ready after {now - self.woken:.1f} s")
             self.ready.set_result(True)
-        if not self.asleep and now > self.awake_until and self.is_ready():
+        time_to_sleep = self.idle_after > 0 and not self.asleep and now > self.awake_until and self.is_ready()
+        if time_to_sleep and self.sampling is None:
+            # Listen for the latest position first, to repeat while asleep
+            self.sampling, self.got_new = now, False
+            self.listen(True)
+        elif time_to_sleep and (self.got_new or now - self.sampling > 2):
             self.get_logger().info("Idle, stopping the lidar")
-            self.asleep = True
+            self.asleep, self.sampling = True, None
+            self.listen(False)
             self.order(self.stopper)
         elif now - self.last_order > 5 and self.start_after is None:
             if self.asleep and now - self.last_scan < 1:
                 self.order(self.stopper)
             elif not self.asleep and now - self.last_scan > 5:
                 self.start_lidar()
+        if not time_to_sleep:
+            self.sampling = None
+        # Awake with a fresh position: no need to keep reading TF
+        if not self.asleep and self.position_fresh and self.sampling is None:
+            self.listen(False)
         self.update_depth(now)
         # Only while deliberately asleep or just waking, so a lidar that fails
         # during a drive still stops it.

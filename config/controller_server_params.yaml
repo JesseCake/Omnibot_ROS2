@@ -83,16 +83,16 @@ controller_server:
       PathAlign:
         scale: 32.0
       GoalAlign:
-        scale: 24.0
+        scale: 12.0   # was 24: it cut corners towards the goal, past obstacles
       PathDist:
         scale: 32.0
       GoalDist:
-        scale: 24.0
+        scale: 12.0   # was 24, see GoalAlign
       RotateToGoal:
         scale: 64.0
         slowing_factor: 5.0
         lookahead_time: -1.0
       ObstacleFootprint:
-        scale: 0.3
+        scale: 2.0    # was 0.3: it clipped a low block, as nearness cost it almost nothing
       BaseObstacle:
         scale: 30.0
