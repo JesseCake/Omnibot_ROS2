@@ -54,15 +54,31 @@ can, open the doors, put the robot somewhere with room to turn, and launch in
 mapping mode:
 
     ros2 launch tommy bringup_launch.py mapping:=true
-    python3 ~/ros2_ws/src/Tommy/tools/frontier_explorer.py --name house_map_8
+    python3 ~/ros2_ws/src/Tommy/tools/frontier_explorer.py --name NAME
 
-The explorer drives to the edges of what is mapped until it can reach no more, or
-for 30 minutes (`--minutes`). Then it saves `config/NAME.yaml` and `.pgm`, plus
-slam_toolbox's own copy (`.posegraph`, `.data`). Give a new `--name` each time so a
+The explorer drives to the edges of what is mapped, and up to any wall it hasn't yet
+seen from within 1.5 m (`--near`), until it can reach no more, or for 30 minutes
+(`--minutes`). A place it can't reach gets a second try at the end. Then it saves `config/NAME.yaml` and `.pgm`, plus
+slam_toolbox's own copy (`.posegraph`, `.data`) and `NAME_seen.npy`, the walls seen close up (pass it to
+`--seen` when carrying on with the same map). Give a new `--name` each time so a
 bad run can't replace a good map. Ctrl-C stops it and saves; `--save-only` just
 saves the map so far, and `--dry-run` shows the choices without moving. How it
 chooses is described at the top of the script. The lidar can't see low, high or
 behind, so stay nearby.
+
+If the wheels slip driving forwards (a rug edge), it backs up 15 cm, turns right round
+and reverses over it. Without room for that, it backs up 10 cm, turns 20 degrees and
+tries again. If the wheels don't turn at all, it stops and saves: usually the motor
+battery bank has gone to sleep, so replug it (`tools/motion_check.py`).
+
+Where Nav2's planner has no way through, such as the bedroom door, it goes in turns and
+straight drives instead (`tools/tight_fit.py`), backing up when stuck. This is slow and
+not reliable yet. To try one trip, without saving a map (metres and degrees on the map):
+
+    python3 ~/ros2_ws/src/Tommy/tools/frontier_explorer.py --goto=X,Y,DEG
+
+Before mapping, check the map is built from the lidar only: under Subscribers,
+`ros2 node info /slam_toolbox` should show `/scan` as its one sensor.
 
 To carry on from a saved map, say where the robot is on it (metres, radians):
 
@@ -72,7 +88,7 @@ If you pick the robot up while mapping, SLAM doesn't notice. Restart it like thi
 with the new position before driving or saving.
 
 `house_map_7` is the best map so far. It draws the gap at the foot of the bed about
-10 cm too narrow. To use it:
+10 cm too narrow and part of the hall's left wall twice. To use it:
 
     ros2 launch tommy bringup_launch.py map:=$HOME/ros2_ws/src/Tommy/config/house_map_7.yaml
 
@@ -87,6 +103,8 @@ was kept or dropped, is in `MAPPING_GOALS.md`.
 While mapping the lidar never sleeps, and the global costmap is a 20 m square
 that rolls with the robot (`config/global_costmap_mapping.yaml`), because the
 map starts smaller than the house and may not even include the robot.
+It also gets the depth sensor, so routes go round low things such as a bin's pedal.
+That costmap is never saved and never reaches the map.
 
 ## Lidar motor
 
@@ -118,12 +136,15 @@ port from another program stops the motor, so don't do that during a drive.
 
 A MaixSense A010 sits low at the front, on its side with its left edge down, to
 see the floor and low obstacles the lidar misses. Its lens is 19.5 cm ahead of
-the middle of the wheels and 7.4 cm up (`depth_tf` in the launch file).
+the middle of the wheels and 7.4 cm up, turned 3 degrees right to agree with the
+lidar (`depth_tf` in the launch file). Its distances are within about 4 cm of the
+lidar's; how far out depends on the wall.
 `depth_floor_filter` finds the floor and keeps anything over 2 cm above it that
 stays put over several pictures, and drops false points behind edges such as door
 frames (`trail_deg`; see its README). Nav2's local costmap gives the depth sensor
 its own layer, `depth_layer`, so the lidar can't clear low things it sees over. The
-planner's costmap leaves it out: one false reading there could shut a doorway.
+planner's costmap has it only in mapping mode: one false reading there could shut a
+doorway, and only the explorer clears old marks after a failed goal.
 It sees the floor from about 11 cm ahead of the lens.
 
 Depth readings are used only out to 1 m (`max_range` in the launch file). From

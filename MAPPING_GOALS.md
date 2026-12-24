@@ -369,8 +369,165 @@ in is right along the foot of the bed (62 cm by tape), then left (68 cm).
 - **Failed: getting back out by Nav2 alone.** It needed three small hand-sent moves
   (stock DriveOnHeading and Spin) to turn round at the head end. Nav2 then drove him
   back round the corner, but he ended 13 cm wide of the planned line (y -0.20, not
-  -0.07) against the wall at the foot of the bed: "Start occupied". Cause not yet
-  known; look at how well the controller holds the line after a tight turn.
+  -0.07) against the wall at the foot of the bed: "Start occupied". Later the live lidar
+  showed about 10 cm clear each side, so at least part of that was his map position
+  being out (it had slipped at the bed), not steering.
 
 Open: Spin was refused three times ("Collision Ahead"). For the one checked, the
 costmap a few seconds later showed nothing in the way.
+
+## Bedroom to kitchen (2026-12-23)
+
+- **Worked:** Nav2 drove him out of the bedroom, down the hall and into the kitchen,
+  on fresh maps started where he stood. No collision stops on those legs.
+- **Failed: house_map_7 for the hall.** Part of the left wall is drawn twice, about
+  20 cm apart. Continuing the map, SLAM locked onto the wrong copy (17 cm out). With
+  AMCL on the saved map his position was good, but the false wall plus an object by
+  the right wall left about 40 cm, so no route. The live gap was about 65 cm.
+  Don't continue house_map_7; make a fresh full map.
+- **Failed: AMCL started at its default position** for a few seconds, which left false
+  lidar marks in the kitchen. Clear the global costmap after setting the position.
+- **Failed: motor battery asleep.** Told to drive for over 2 minutes, wheels barely
+  turned, nothing noticed. Still to do: stop and say so.
+- **Depth sensor against lidar, facing a flat wall:** how far out it is depends on
+  the wall, so no single scale or offset fixes it. With the lens at the taped 19.5 cm
+  and no scaling, 12-18 cm up:
+
+  | Distance (lidar) | Hall wall | Kitchen wall (worked back from a 0.96 scale) |
+  |---|---|---|
+  | 53 cm | +1.9 cm | +0.3 cm |
+  | 73 cm | +2.7 cm | -0.1 cm |
+  | 92-94 cm | +3.5 cm | -1.2 cm |
+
+  A 0.96 scale was set from the hall wall alone; on the kitchen wall it read 1.6 to
+  4.7 cm too close. Measure on more than one surface before correcting. The turn
+  did show on both walls: about 3 degrees.
+
+## house_map_8 (2026-12-23)
+
+- **First run (from blank, started in the kitchen):** 8 minutes, 14.9 m, thin single
+  walls, but no bedroom and only part of the far room. Stopped with 4 frontiers left.
+- **Failed: planning time limit of 2 s** (our setting, Nav2's default is 5). Routes into
+  the hall take about 4 s, so they came back as "no valid path". Now 5 s.
+- **Failed: one failure crossed a place off for good.** Now it gets a second go after
+  everything else.
+- **Failed: rooms counted as done when glimpsed from across the room.** Jesse's rule:
+  every wall must be seen from within 1.5 m (`--near`). Tested on this run's
+  recording: it picks the far room, the room ends and the lounge walls.
+- **Worked: slipping check** (`tools/motion_check.py`). A real slip leaving the kitchen:
+  wheels 18 cm, lidar nothing. Backed off, turned, got past. A second alarm at the
+  bathroom door was a partial slip (wheels 71 degrees, gyro 17).
+- **Stray mark in the narrow opening (house_map_9 run):** he gave up on the ~60 cm opening
+  near (-2.95, 1.5). The planner's map had a blob in the middle of it that the SLAM map
+  didn't; in the house_map_8 recording the lidar saw through that spot thousands of times
+  and never hit it. Clearing the global costmap removed it. (A 4 to 9 cm
+  improvement was first noted here: wrong, the two plans had different starts.) The explorer now clears it after every failed goal (not yet run).
+  What made the mark, and whether it alone caused the collision stops, isn't known.
+- **house_map_9 stopped by hand, wedged by the bin.** Two causes:
+  - The hall's left wall is drawn twice: y 2.09 on the first pass (house_map_8 run),
+    1.82-1.89 on every pass after the bathroom. No single jump: many corrections of
+    3-6 cm. The false copy leaves ~40 cm of hall, so the planner calls the hall shut
+    and plans 12 m to a goal 2.6 m away, by way of the gap beside the bin.
+  - The bin's foot pedal sticks out below the lidar. Only the local costmap has the depth
+    sensor, so the planner keeps routing past the pedal and the controller keeps stopping.
+- **Tried: planner cost_penalty 2 / 5 / 10** to keep to the middle. The gap's tightest point
+  stays 8 / 8 / 9 cm, and 10 loses a route. Not changed: it isn't the problem.
+- Don't carry on from house_map_8 or 9: the false hall wall is in both.
+
+## Rule: the saved map comes from the lidar only
+
+- slam_toolbox builds it from `/scan` and nothing else (`scan_topic` in
+  `config/slam_toolbox_mapping_config.yaml`). Never give it the depth sensor.
+- From 2026-12-23 the depth sensor is also in the **planner's** costmap while mapping
+  (`config/global_costmap_mapping.yaml`), so he plans round low things such as the bin's
+  pedal. That costmap is never saved and never goes back into SLAM.
+- This replaces "depth in the local costmap only" for mapping mode. It was local only
+  because false marks used to shut doorways; now the filter drops points behind edges and
+  the explorer clears the planner's marks after a failed goal.
+- **Check before each remap:** `ros2 node info /slam_toolbox` must list `/scan` as its
+  only sensor subscription.
+
+- **Tested on the gap beside the bin**, by Nav2, on a blank map: in, arrived (two stops,
+  one back-up); out, through the gap but over the 45 s limit with four stops; in again,
+  arrived with no stops. Getting out is still the weak spot. In the last check 13 of 17
+  spots only the depth sensor saw were blocked in the planner's costmap.
+
+## The double hall wall (2026-12-23)
+
+- Replayed the house_map_8 recording through slam_toolbox with one thing changed at a
+  time. Tonight's settings gave the same double wall as the real run, so it's a fair test.
+- **Fixed by `scan_buffer_size` 50** (was 20): wall drawn once at 30, 40, 50, 60 and 80.
+  On the older run7 recording it also removes a smeared room; on run10 (no big doubling)
+  a couple of walls come out slightly thicker with 50. Not yet proven on a live run.
+- **No help:** loop closing made easier (identical map), closer scan links, finer steps.
+- **Worse:** stock distance/angle penalties (walls bent, jumps up to 52 cm). Keep ours.
+- How to repeat it: replay the bag's `/scan`, `/tf` and `/tf_static` (without the old
+  map -> odom) into slam_toolbox on a private ROS domain, never the robot's own.
+
+## house_map_10 (2026-12-23)
+
+- **First try at house_map_9 stopped at once: motor battery asleep.** Told to turn for
+  3.4 s, wheels and gyro at zero. The stuck check caught it; the next try worked.
+- **Started** from blank beside the bin with all of the above: 1.5 m rule, second tries,
+  slip check, 5 s planning, depth in the planner's costmap, 50-scan buffer. Result below.
+- **Result:** 13 minutes, 37 m2, much further than before, one slip handled. Stopped with
+  27 places left, "no way to any frontier". Don't use the map: its lower part is bent.
+- **Failed: SLAM overruled a good gyro.** While turning, wheels said 80 degrees and gyro 74,
+  SLAM 6. Wheels and gyro alone draw the flat square, with 10-20 cm of drift.
+- **Fixed in replay by a shorter leash** on lidar matching (0.5 m across, 3 degrees, no
+  response expansion). Biggest jump 82 -> 16 cm; hall drawn once and rooms square on all
+  four recordings (run7, 8, 10, 11). 0.3 m did as well; 0.5 leaves room for a wheel slip.
+- **No help on that recording:** buffer 20/30/80, stricter angle penalty, no loop closing,
+  or a smaller angle alone.
+- **Seen:** crossing a door lip tips him about 12 degrees and the lidar then hits the
+  floor, drawing arcs across the hall. Not dealt with yet.
+- **Seen: stop-start driving.** Nav2 plans again twice a second and he stops whenever that
+  fails. Idea, not tried: keep the current route unless it's blocked.
+
+## house_map_11 and 12 (2026-12-23)
+
+- **Worked: the short leash on lidar matching, live.** house_map_11 (18 minutes) has a
+  straight hall and square rooms, with no bent part. 12 carries on from it.
+- **Not finished: the bedroom's long narrow sections aren't mapped.** 12 stopped after
+  about 5 minutes, inside the doorway, with 16 places left and no route to any.
+- **Failed: getting through the bedroom door alone.** The open door leaves 45-50 cm for his
+  34.5. He arrives a few cm or degrees off and the collision check stops him. It took
+  five sets of small moves to line him up at about 120 degrees; then Nav2 drove him in.
+- **Failed: goals at the middle of a frontier.** In tight rooms that's often a spot he
+  barely fits; each one with no route costs the full 5 s. Picking the spot and heading
+  with the most room round his outline gave routes in 0.1 s to the same room.
+- **Next:** pick goals that way in the explorer, and line up square with a narrow doorway
+  before driving through it.
+
+## Bedroom door by himself (2026-12-23, late)
+
+- **Result:** `--goto` trips with no hand-stepping: in once, out twice, but slow (2-3
+  minutes) and only after several failed tries and fixes. Not reliable yet.
+- **Added: `moves()` in `tools/tight_fit.py`.** When Nav2's planner has no way, or a tight
+  one, it searches for a way using turns on the spot, straight drives and backing up.
+- **Stopped using: the straight-line gap code** (`gap_line`, `line_up`, `approach`,
+  `way_out`). It got him through the door, but there's a second squeeze just inside,
+  between the open door and what's on his left, and the way bends there.
+- **Slimmer:** routes may pass 2.5 cm from the middle of a marked cell (was 3.5), and
+  `footprint_padding` is 0 in both costmaps (Nav2 adds 1 cm otherwise).
+- **Failed: wiping the local costmap before each move.** It also removed the walls beside
+  him, so Nav2 let him turn until the map had his corner over the door post. Removed.
+- **Failed: trusting old local marks.** They slide up to 20 cm from the map while he looks
+  away and half shut the door. Now used only within 45 cm, or 90 cm ahead of him.
+- **Nav2 refuses some clear moves.** It draws his outline on whole 5 cm cells, so it can
+  clip one he'd miss (seen by repeating its check). He used to ask again ten times.
+- **Wrong guess: Nav2's copy of the map being out of date.** `always_send_full_costmap`
+  was tried for it and put back to false.
+- **Recovery is now backing up:** 10, 20, 30, then 40 cm, when a move is refused, a turn is
+  stopped or there's no way on. The version driven only did 10 cm after a refusal.
+- **Socks on the floor** stopped the last try going in. Real, 3-5 cm tall, seen by the
+  depth sensor: he was right to stop.
+- **Added, not tried on him:** the longer back-ups, and reversing over an edge he slips on
+  (back 15 cm, turn right round, reverse over it; the old wiggle if there's no room).
+- **Tests:** 17 route tests pass on the Pi. `test_recovery.py` has never finished there: it
+  ran out of time at 80 s. The flake8 and pep257 style checks fail.
+- **house_map_13** is 12 plus these trips. Not looked at yet, so 12 is still the base map.
+- **Next:** pick up the socks, finish `test_recovery.py`, then door trips in and out until
+  they're reliable. Only then carry on mapping, under a new name.
+- **Idea, not tried:** 2.5 cm cells in the local costmap, to halve Nav2's rounding. Check
+  first that the depth sensor still clears its old marks at that size.
