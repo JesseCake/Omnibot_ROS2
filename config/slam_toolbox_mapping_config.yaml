@@ -35,10 +35,20 @@ slam_toolbox:
     # Tuned for this lidar, which only sees about 90 degrees ahead (the body
     # and tray block the rest), so each scan has little shape to match
     # Search wider for the best match (defaults 0.5 m and 0.1)
-    correlation_search_space_dimension: 0.8
+    # Keep lidar matching close to what the wheels and gyro say. They are good: the
+    # house_map_10 run drawn from them alone has straight walls. The lidar sees only 90
+    # degrees, so given 20 degrees and 40 cm to search it found false matches, and once
+    # threw away most of a 75 degree turn. Now at most 25 cm and about 3 degrees per scan.
+    correlation_search_space_dimension: 0.5   # m across, so half of this each way
+    coarse_search_angle_offset: 0.05          # rad each way, default 0.349
+    coarse_angle_resolution: 0.0175           # default 0.0349
+    use_response_expansion: false             # true widens the angle when nothing fits
     correlation_search_space_smear_deviation: 0.05
     # Match each scan against more recent ones (default 10)
-    scan_buffer_size: 20
+    # How many recent scans each new one is matched to. With 20 he had forgotten the
+    # hall by the time he came out of a room, and drew its wall again 20 cm over.
+    # Replaying that run: 10 and 20 doubled it, 30 to 80 all drew it once.
+    scan_buffer_size: 50
     scan_buffer_maximum_scan_distance: 10.0
     # Stricter before accepting a loop closure: a wrong one bends the whole map
     loop_match_minimum_chain_size: 15         # default 10

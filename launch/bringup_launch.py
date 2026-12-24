@@ -67,14 +67,17 @@ def generate_launch_description():
 
 	# MaixSense A010 depth sensor, on its side with its left edge down. The lens
 	# is 19.5 cm ahead of the middle of the wheels and 7.4 cm up (from its view
-	# of the floor). The quaternion turns its optical frame to the robot's.
+	# of the floor). The quaternion turns its optical frame to the robot's, plus 3
+	# degrees to the right, which is how it sits compared with the lidar on two
+	# flat walls. Distances differed from the lidar's by -1 to +3.5 cm depending on
+	# the wall, so there is no offset or scale to correct.
 	depth_tf = Node(
 		package='tf2_ros',
 		executable='static_transform_publisher',
 		name='depth_tf_pub',
 		arguments=[
 			'--x', '0.195', '--y', '0', '--z', '0.074',
-			'--qx', '0.70711', '--qy', '0', '--qz', '0.70711', '--qw', '0',
+			'--qx', '0.70686', '--qy', '-0.01851', '--qz', '0.70686', '--qw', '0.01851',
 			'--frame-id', 'base_link',
 			'--child-frame-id', 'tof',  # the driver always uses "tof"
 		]

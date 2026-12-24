@@ -10,6 +10,6 @@ planner_server:
     GridBased:
       plugin: "nav2_smac_planner::SmacPlannerLattice"
       lattice_filepath: "/opt/ros/jazzy/share/nav2_smac_planner/sample_primitives/5cm_resolution/0.5m_turning_radius/diff/output.json"
-      # Give up on an unreachable goal in 2 s rather than 5: the explorer
-      # checks each frontier with the planner before choosing it
-      max_planning_time: 2.0
+      # Nav2's default. 2 s was tried to speed up the explorer, but tight routes
+      # such as into the hall take about 4 s to find on the Pi
+      max_planning_time: 5.0

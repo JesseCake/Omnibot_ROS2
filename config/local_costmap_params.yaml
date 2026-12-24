@@ -12,6 +12,7 @@ local_costmap:
       # Outline in metres from the middle of the driven wheels (measured):
       # tray 34.5 cm wide reaching 31 cm forward, body 30 cm wide with the arms
       footprint: "[[0.31, 0.1725], [0.31, -0.1725], [0.16, -0.1725], [0.16, -0.15], [-0.10, -0.15], [-0.10, 0.15], [0.16, 0.15], [0.16, 0.1725]]"
+      footprint_padding: 0.0   # the outline is measured; Nav2 adds 1 cm all round otherwise, too much for the doors
       publish_frequency: 2.0
       update_frequency: 10.0
       always_send_full_costmap: false
